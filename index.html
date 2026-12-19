@@ -1,0 +1,2740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>stats360-fisch</title>
+<style>
+  :root {
+    --bg-glass: rgba(12, 22, 34, 0.76);
+    --bg-glass-strong: rgba(10, 18, 28, 0.94);
+    --border-glass: rgba(255, 255, 255, 0.14);
+    --accent: #38bdf8;
+    --gold: #fbbf24;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --cyan: #2dd4bf;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #0b1623; color: var(--text);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+  canvas#gameCanvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; touch-action: none; }
+
+  .hud-top {
+    position: fixed; top: 12px; left: 12px; right: 12px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none; z-index: 10; gap: 10px;
+  }
+  .hud-card {
+    pointer-events: auto;
+    background: var(--bg-glass);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--border-glass);
+    border-radius: 14px; padding: 9px 14px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+  }
+  .brand-row {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 5px;
+  }
+  .brand-badge {
+    font-size: 10px; font-weight: 800; letter-spacing: 0.9px; text-transform: uppercase;
+    padding: 2px 7px; border-radius: 99px;
+    background: linear-gradient(90deg, rgba(56,189,248,0.28), rgba(45,212,191,0.24));
+    border: 1px solid rgba(56,189,248,0.45); color: #e0f2fe;
+  }
+  .streak-badge {
+    font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 99px;
+    background: rgba(249,115,22,0.22); border: 1px solid rgba(251,146,60,0.45);
+    color: #fdba74; display: none;
+  }
+  .stats-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .stat-val { font-size: 16px; font-weight: 800; letter-spacing: 0.2px; }
+  .coins { color: var(--gold); }
+  .lvl-wrap { display: flex; flex-direction: column; gap: 3px; min-width: 112px; }
+  .lvl-label { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; }
+  .xp-bar { width: 100%; height: 6px; background: rgba(255,255,255,0.12); border-radius: 99px; overflow: hidden; }
+  .xp-fill { height: 100%; background: linear-gradient(90deg, #38bdf8, #818cf8); width: 0%; transition: width 0.25s ease; }
+
+  .zone-weather { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; }
+  .zone-name { font-size: 14px; font-weight: 800; color: #e2e8f0; }
+  .weather-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+  .weather-badge, .time-badge {
+    font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px;
+    background: rgba(56,189,248,0.18); border: 1px solid rgba(56,189,248,0.35); color: #bae6fd;
+  }
+  .time-badge {
+    background: rgba(148,163,184,0.16); border-color: rgba(148,163,184,0.3); color: #e2e8f0;
+  }
+  .boss-badge {
+    font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 99px;
+    border: 1px solid rgba(251,113,133,0.75); color: #fff;
+    animation: pulseBoss 1.05s infinite alternate;
+    display: none;
+  }
+  @keyframes pulseBoss { from { transform: scale(1); } to { transform: scale(1.05); } }
+
+  .hud-bottom {
+    position: fixed; bottom: 12px; left: 12px; right: 12px;
+    display: flex; justify-content: space-between; align-items: flex-end;
+    pointer-events: none; z-index: 10; gap: 10px; flex-wrap: wrap;
+  }
+  .btn-group { display: flex; gap: 6px; pointer-events: auto; flex-wrap: wrap; }
+  .ui-btn {
+    background: var(--bg-glass);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--border-glass);
+    color: var(--text); font-weight: 600; font-size: 12.5px;
+    padding: 8px 12px; border-radius: 11px; cursor: pointer;
+    transition: transform 0.12s, background 0.15s, border-color 0.15s;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .ui-btn:hover { background: rgba(24, 42, 64, 0.9); border-color: rgba(255,255,255,0.3); transform: translateY(-1px); }
+  .ui-btn:active { transform: translateY(0); }
+  .ui-btn.primary { background: rgba(14, 165, 233, 0.25); border-color: rgba(56,189,248,0.5); }
+  .ui-btn.gold { background: rgba(245, 158, 11, 0.22); border-color: rgba(251,191,36,0.5); color: #fde68a; }
+  .ui-btn.altar { background: rgba(45, 212, 191, 0.18); border-color: rgba(45,212,191,0.45); color: #99f6e4; }
+  .ui-btn.danger { background: rgba(244, 63, 94, 0.2); border-color: rgba(251,113,133,0.45); color: #fecdd3; }
+  .ui-btn.quest-ready { border-color: #4ade80; box-shadow: 0 0 12px rgba(74,222,128,0.35); }
+  .ui-btn.muted { opacity: 0.55; }
+
+  .equip-pill {
+    pointer-events: auto; font-size: 11.5px; color: var(--muted);
+    background: var(--bg-glass); border: 1px solid var(--border-glass);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-radius: 12px; padding: 7px 12px; display: flex; gap: 11px; flex-wrap: wrap; align-items: center;
+  }
+  .equip-pill b { color: var(--text); }
+  .stat-mini { color: #4ade80; font-weight: 700; }
+
+  #centerHintWrap {
+    position: fixed; bottom: 82px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 8px; z-index: 8; pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  #centerHint {
+    font-size: 13px; font-weight: 600; letter-spacing: 0.2px;
+    background: rgba(8,15,24,0.72); border: 1px solid rgba(255,255,255,0.16);
+    padding: 7px 14px; border-radius: 99px;
+    color: #e2e8f0; backdrop-filter: blur(6px); white-space: nowrap;
+  }
+  #cancelCastBtn {
+    pointer-events: auto; display: none;
+    font-size: 11.5px; font-weight: 700; padding: 6px 10px; border-radius: 99px;
+    background: rgba(244,63,94,0.25); border: 1px solid rgba(251,113,133,0.5); color: #ffe4e6; cursor: pointer;
+  }
+
+  #shakeBtn {
+    position: fixed; display: none; align-items: center; justify-content: center;
+    transform: translate(-50%, -50%);
+    width: 82px; height: 82px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, rgba(56,189,248,0.45), rgba(12,22,34,0.88));
+    border: 2.5px solid #e0f2fe;
+    color: #fff; font-weight: 900; font-size: 13px; letter-spacing: 1px;
+    box-shadow: 0 0 24px rgba(56,189,248,0.55);
+    cursor: pointer; z-index: 12; touch-action: manipulation;
+    animation: shakePulse 0.65s infinite alternate;
+  }
+  #shakeBtn.big { width: 112px; height: 112px; font-size: 15px; border-color: #fde047; box-shadow: 0 0 28px rgba(253,224,71,0.55); }
+  #shakeBtn:active { transform: translate(-50%, -50%) scale(0.9); }
+  @keyframes shakePulse {
+    from { transform: translate(-50%, -50%) scale(0.97); }
+    to { transform: translate(-50%, -50%) scale(1.06); }
+  }
+
+  #reelOverlay {
+    position: fixed; bottom: 108px; left: 50%; transform: translateX(-50%);
+    width: min(470px, 92vw); display: none; flex-direction: column; gap: 8px;
+    background: var(--bg-glass-strong); border: 1px solid rgba(255,255,255,0.22);
+    border-radius: 16px; padding: 13px 16px; z-index: 15;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.55);
+  }
+  #reelOverlay.slash { border-color: #fde047; box-shadow: 0 0 24px rgba(253,224,71,0.5); }
+  .reel-track {
+    position: relative; width: 100%; height: 34px;
+    background: rgba(255,255,255,0.08); border-radius: 10px; overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.16);
+  }
+  .reel-bar {
+    position: absolute; top: 2px; bottom: 2px; left: 30%; width: 22%;
+    background: linear-gradient(180deg, rgba(56,189,248,0.88), rgba(14,165,233,0.75));
+    border: 1px solid #e0f2fe; border-radius: 7px;
+    box-shadow: 0 0 12px rgba(56,189,248,0.45);
+  }
+  .reel-fish {
+    position: absolute; top: 50%; transform: translate(-50%, -50%);
+    width: 14px; height: 24px; border-radius: 5px;
+    background: #fbbf24; border: 2px solid #fff;
+    box-shadow: 0 0 10px rgba(251,191,36,0.75);
+  }
+  .progress-track { width: 100%; height: 10px; background: rgba(255,255,255,0.1); border-radius: 99px; overflow: hidden; }
+  .progress-fill { height: 100%; width: 25%; background: linear-gradient(90deg, #22c55e, #4ade80); }
+  .reel-label { font-size: 12px; color: #cbd5e1; display: flex; justify-content: space-between; font-weight: 700; gap: 8px; }
+  .reel-sub { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; }
+
+  #catchModal {
+    position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(4, 9, 16, 0.58); backdrop-filter: blur(4px); z-index: 30;
+  }
+  .catch-card {
+    background: linear-gradient(180deg, rgba(16,28,44,0.97), rgba(9,16,26,0.99));
+    border: 1px solid rgba(255,255,255,0.22); border-radius: 20px;
+    padding: 20px 24px; width: min(390px, 92vw); text-align: center;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.68); animation: popIn 0.2s ease;
+  }
+  @keyframes popIn { from { transform: scale(0.86); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .rarity-tag {
+    display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: 0.9px;
+    text-transform: uppercase; padding: 3px 10px; border-radius: 99px; margin-bottom: 6px;
+  }
+  .perfect-tag {
+    display: none; font-size: 11px; font-weight: 800; padding: 2px 9px; border-radius: 99px;
+    background: rgba(250,204,21,0.2); border: 1px solid #facc15; color: #fef08a; margin-left: 6px;
+  }
+  .catch-name { font-size: 22px; font-weight: 800; margin-bottom: 3px; }
+  .catch-mut { font-size: 13px; font-weight: 700; margin-bottom: 6px; min-height: 18px; }
+  #catchCanvas { width: 250px; height: 125px; margin: 2px auto 10px; display: block; }
+  .catch-meta { display: flex; justify-content: center; gap: 16px; font-size: 14px; color: #cbd5e1; margin-bottom: 6px; flex-wrap: wrap; }
+  .catch-extra { font-size: 11.5px; color: var(--muted); margin-bottom: 14px; min-height: 16px; }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(4,9,16,0.66); backdrop-filter: blur(5px); z-index: 25;
+  }
+  .modal-panel {
+    background: var(--bg-glass-strong); border: 1px solid var(--border-glass);
+    border-radius: 18px; width: min(780px, 94vw); max-height: 84vh;
+    display: flex; flex-direction: column; overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.68);
+  }
+  .modal-header {
+    padding: 15px 18px; border-bottom: 1px solid var(--border-glass);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .modal-header h2 { font-size: 18px; font-weight: 800; }
+  .tabs { display: flex; gap: 6px; padding: 9px 18px; border-bottom: 1px solid var(--border-glass); background: rgba(0,0,0,0.2); flex-wrap: wrap; }
+  .tab-btn {
+    padding: 6px 13px; border-radius: 9px; border: 1px solid transparent;
+    background: transparent; color: var(--muted); font-weight: 600; font-size: 12.5px; cursor: pointer;
+  }
+  .tab-btn.active { background: rgba(56,189,248,0.2); border-color: rgba(56,189,248,0.45); color: #e0f2fe; }
+  .modal-body { padding: 15px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; }
+  .item-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.09);
+    border-radius: 12px; padding: 10px 13px;
+  }
+  .item-info { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 190px; }
+  .item-title { font-size: 13.5px; font-weight: 700; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .item-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .stat-pills { display: flex; gap: 5px; flex-wrap: wrap; }
+  .pill {
+    font-size: 10.5px; font-weight: 600; padding: 2px 6px; border-radius: 6px;
+    background: rgba(255,255,255,0.07); color: #cbd5e1;
+  }
+  .pill.luck { color: #4ade80; background: rgba(74,222,128,0.12); }
+  .pill.lure { color: #38bdf8; background: rgba(56,189,248,0.12); }
+  .pill.ctrl { color: #fde047; background: rgba(250,204,21,0.12); }
+  .pill.res { color: #c084fc; background: rgba(192,132,252,0.14); }
+  .item-sub { font-size: 11.5px; color: var(--muted); }
+  .lock-btn {
+    background: transparent; border: 1px solid rgba(255,255,255,0.16); color: var(--muted);
+    border-radius: 8px; padding: 6px 8px; cursor: pointer; font-size: 13px;
+  }
+  .lock-btn.locked { border-color: #fbbf24; color: #fbbf24; background: rgba(251,191,36,0.14); }
+
+  .bestiary-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(152px, 1fr)); gap: 9px; }
+  .bestiary-card {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.09);
+    border-radius: 12px; padding: 9px; text-align: center;
+  }
+  .bestiary-card.undiscovered { opacity: 0.44; }
+  .mini-fish-cv { width: 96px; height: 48px; margin: 2px auto 4px; display: block; }
+
+  .altar-box {
+    background: linear-gradient(135deg, rgba(15,23,42,0.9), rgba(19,78,74,0.35));
+    border: 1px solid rgba(45,212,191,0.35); border-radius: 14px; padding: 15px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .quest-box {
+    background: linear-gradient(135deg, rgba(15,23,42,0.9), rgba(30,58,138,0.32));
+    border: 1px solid rgba(56,189,248,0.35); border-radius: 14px; padding: 16px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+
+  .toast {
+    position: fixed; top: 86px; left: 50%; transform: translateX(-50%);
+    background: rgba(15,23,42,0.94); border: 1px solid rgba(255,255,255,0.2);
+    padding: 8px 16px; border-radius: 99px; font-size: 13px; font-weight: 600;
+    z-index: 40; pointer-events: none; opacity: 0; transition: opacity 0.2s;
+    text-align: center; max-width: 90vw;
+  }
+  .float-pop {
+    position: fixed; pointer-events: none; z-index: 14; font-weight: 800; font-size: 13px;
+    color: #bae6fd; text-shadow: 0 2px 6px rgba(0,0,0,0.6);
+    animation: floatUp 0.65s ease forwards;
+  }
+  @keyframes floatUp {
+    from { opacity: 1; transform: translate(-50%, 0); }
+    to { opacity: 0; transform: translate(-50%, -32px); }
+  }
+
+  @media (max-width: 680px) {
+    .equip-pill { width: 100%; justify-content: center; font-size: 11px; gap: 8px; }
+    .hud-top { flex-wrap: wrap; }
+    .ui-btn { padding: 7px 9px; font-size: 11.5px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<div class="hud-top">
+  <div class="hud-card">
+    <div class="brand-row">
+      <span class="brand-badge">stats360-fisch</span>
+      <span class="streak-badge" id="streakBadge">🔥 0</span>
+    </div>
+    <div class="stats-row">
+      <div>
+        <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.6px;">Balance</div>
+        <div class="stat-val coins" id="coinsText">C$ 50</div>
+      </div>
+      <div class="lvl-wrap">
+        <div class="lvl-label"><span>LVL <b id="lvlText" style="color:#fff">1</b></span><span id="xpText">0/85</span></div>
+        <div class="xp-bar"><div class="xp-fill" id="xpFill"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hud-card zone-weather">
+    <div class="zone-name" id="zoneName">Moosewood Dock</div>
+    <div class="weather-row">
+      <div class="time-badge" id="timeBadge">☀ Day</div>
+      <div class="weather-badge" id="weatherBadge">☀ Clear</div>
+    </div>
+    <div class="boss-badge" id="bossBadge"></div>
+  </div>
+</div>
+
+<div class="hud-bottom">
+  <div class="btn-group">
+    <button class="ui-btn" id="btnInv">🎒 Bag (<span id="invCount">0</span>)</button>
+    <button class="ui-btn" id="btnShop">🛒 Shop</button>
+    <button class="ui-btn altar" id="btnAltar">🔮 Altar (<span id="relicBadge">0</span>)</button>
+    <button class="ui-btn" id="btnQuest">📜 Quest</button>
+    <button class="ui-btn" id="btnZones">🗺 Zones</button>
+    <button class="ui-btn" id="btnMusic" title="Toggle Piano Music">🎵</button>
+    <button class="ui-btn" id="btnMute" title="Toggle Sound Effects">🔊</button>
+  </div>
+  <div class="equip-pill" id="equipPill">
+    <span>Rod: <b id="eqRod">Flimsy Rod</b></span>
+    <span>Bait: <b id="eqBait">None</b></span>
+    <span>Boat: <b id="eqBoat">Dock</b></span>
+    <span class="stat-mini" id="eqStats">🍀+0 ⚡1.0x</span>
+  </div>
+</div>
+
+<div id="centerHintWrap">
+  <div id="centerHint">Hold <b>Click / Space</b> to Cast</div>
+  <button id="cancelCastBtn">✕ Cancel</button>
+</div>
+
+<button id="shakeBtn" type="button">SHAKE</button>
+
+<div id="reelOverlay">
+  <div class="reel-label">
+    <span id="reelTitle">HOLD Click / Space to move bar right!</span>
+    <span id="reelPct">28%</span>
+  </div>
+  <div class="reel-track">
+    <div class="reel-bar" id="reelBar"></div>
+    <div class="reel-fish" id="reelFish"></div>
+  </div>
+  <div class="progress-track">
+    <div class="progress-fill" id="reelProgress"></div>
+  </div>
+  <div class="reel-sub">
+    <span id="reelHint">Hold Click / Space → right • Release → left</span>
+    <span id="reelTags"></span>
+  </div>
+</div>
+
+<div id="catchModal">
+  <div class="catch-card">
+    <div>
+      <span class="rarity-tag" id="catchRarity">COMMON</span>
+      <span class="perfect-tag" id="perfectTag">⭐ PERFECT!</span>
+    </div>
+    <div class="catch-name" id="catchName">Cod</div>
+    <div class="catch-mut" id="catchMut"></div>
+    <canvas id="catchCanvas" width="250" height="125"></canvas>
+    <div class="catch-meta">
+      <span>⚖ <b id="catchWeight">1.2 kg</b></span>
+      <span class="coins">💰 <b id="catchValue">C$ 25</b></span>
+    </div>
+    <div class="catch-extra" id="catchExtra"></div>
+    <button class="ui-btn primary" style="width:100%;justify-content:center;" id="btnCloseCatch">Nice! (Space / Click)</button>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal-panel">
+    <div class="modal-header">
+      <h2 id="modalTitle">Backpack</h2>
+      <button class="ui-btn" id="btnCloseModal">✕</button>
+    </div>
+    <div class="tabs" id="modalTabs"></div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ==================== DATA ====================
+const RARITIES = {
+  Common:    { color: '#94a3b8', bg: 'rgba(148,163,184,0.18)', weight: 52,   xp: 14,  diff: 0.95 },
+  Uncommon:  { color: '#4ade80', bg: 'rgba(74,222,128,0.18)',  weight: 26,   xp: 24,  diff: 1.12 },
+  Rare:      { color: '#38bdf8', bg: 'rgba(56,189,248,0.2)',   weight: 12,   xp: 42,  diff: 1.32 },
+  Legendary: { color: '#fbbf24', bg: 'rgba(251,191,36,0.2)',   weight: 6,    xp: 85,  diff: 1.56 },
+  Mythical:  { color: '#f472b6', bg: 'rgba(244,114,182,0.22)', weight: 2.8,  xp: 150, diff: 1.82 },
+  Exotic:    { color: '#a78bfa', bg: 'rgba(167,139,250,0.24)', weight: 1.1,  xp: 260, diff: 2.08 },
+  Secret:    { color: '#fb7185', bg: 'rgba(251,113,133,0.28)', weight: 0.36, xp: 460, diff: 2.32 },
+};
+
+const MUTATIONS = [
+  { name: 'Glossy',    mult: 1.6,  color: '#bae6fd', chance: 0.055 },
+  { name: 'Frozen',    mult: 1.5,  color: '#7dd3fc', chance: 0.045 },
+  { name: 'Electric',  mult: 1.75, color: '#38bdf8', chance: 0.025, rainBoost: 4 },
+  { name: 'Shiny',     mult: 1.85, color: '#fde047', chance: 0.045 },
+  { name: 'Sparkling', mult: 1.85, color: '#f9a8d4', chance: 0.04 },
+  { name: 'Golden',    mult: 2.2,  color: '#fbbf24', chance: 0.03 },
+  { name: 'Lunar',     mult: 2.5,  color: '#c4b5fd', chance: 0.018, nightBoost: 3.5 },
+  { name: 'Solar',     mult: 2.5,  color: '#fdba74', chance: 0.018, dayBoost: 3.5 },
+  { name: 'Abyssal',   mult: 3.5,  color: '#818cf8', chance: 0.014 },
+  { name: 'Mythical',  mult: 4.5,  color: '#f472b6', chance: 0.008 },
+  { name: 'Subspace',  mult: 5.0,  color: '#fb7185', chance: 0.002, enchantOnlyBoost: true },
+  { name: 'Aurora',    mult: 6.5,  color: '#2dd4bf', chance: 0.002, auroraBoost: 12 },
+];
+
+const RODS = [
+  { id: 'flimsy',      name: 'Flimsy Rod',           price: 0,      luck: 0,    control: 0.22, lure: 1.0,  resil: 0.00, maxKg: 10,     color: '#cbd5e1' },
+  { id: 'carbon',      name: 'Carbon Rod',           price: 220,    luck: 15,   control: 0.25, lure: 1.2,  resil: 0.04, maxKg: 35,     color: '#64748b' },
+  { id: 'steady',      name: 'Steady Rod',           price: 650,    luck: 28,   control: 0.31, lure: 1.35, resil: 0.14, maxKg: 90,     color: '#fbbf24', steadyPassive: true },
+  { id: 'scurvy',      name: 'Scurvy Rod',           price: 1100,   luck: 42,   control: 0.29, lure: 1.55, resil: 0.08, maxKg: 140,    color: '#fb923c' },
+  { id: 'rapid',       name: 'Rapid Rod',            price: 1650,   luck: 35,   control: 0.27, lure: 2.15, resil: 0.06, maxKg: 180,    color: '#38bdf8' },
+  { id: 'mythical',    name: 'Mythical Rod',         price: 2400,   luck: 65,   control: 0.33, lure: 1.7,  resil: 0.12, maxKg: 300,    color: '#f472b6' },
+  { id: 'kings',       name: 'Kings Rod',            price: 3800,   luck: 85,   control: 0.38, lure: 1.85, resil: 0.20, maxKg: 1200,   color: '#eab308' },
+  { id: 'trident',     name: 'Trident Rod',          price: 5500,   luck: 110,  control: 0.36, lure: 2.25, resil: 0.15, maxKg: 900,    color: '#22d3ee' },
+  { id: 'rotd',        name: 'Rod of The Depths',    price: 9500,   luck: 155,  control: 0.40, lure: 2.65, resil: 0.20, maxKg: 2500,   color: '#f87171' },
+  { id: 'aurora',      name: 'Aurora Rod',           price: 14000,  luck: 195,  control: 0.42, lure: 2.9,  resil: 0.22, maxKg: 3000,   color: '#2dd4bf' },
+  { id: 'no_life',     name: 'No-Life Rod',          price: 22000,  luck: 250,  control: 0.44, lure: 3.45, resil: 0.25, maxKg: 5000,   color: '#c084fc' },
+  { id: 'seraphic',    name: 'Seraphic Rod',         price: 38000,  luck: 350,  control: 0.48, lure: 4.2,  resil: 0.30, maxKg: 10000,  color: '#fef08a' },
+  { id: 'phoenix_rod', name: 'Phoenix Rod',          price: 54000,  luck: 410,  control: 0.45, lure: 4.6,  resil: 0.28, maxKg: 12000,  color: '#f97316' },
+  { id: 'heavens',     name: "Heaven's Rod",         price: 78000,  luck: 485,  control: 0.48, lure: 4.9,  resil: 0.32, maxKg: 16000,  color: '#e0f2fe' },
+  { id: 'tempest',     name: 'Tempest Rod',          price: 110000, luck: 560,  control: 0.47, lure: 5.4,  resil: 0.34, maxKg: 22000,  color: '#60a5fa' },
+  { id: 'poseidon',    name: 'Poseidon Rod',         price: 155000, luck: 650,  control: 0.50, lure: 5.8,  resil: 0.36, maxKg: 30000,  color: '#06b6d4' },
+  { id: 'kraken_rod',  name: 'Kraken Rod',           price: 215000, luck: 760,  control: 0.52, lure: 6.2,  resil: 0.38, maxKg: 42000,  color: '#a855f7' },
+  { id: 'abyssal_sp',  name: 'Abyssal Specter Rod',  price: 295000, luck: 890,  control: 0.54, lure: 6.8,  resil: 0.42, maxKg: 60000,  color: '#818cf8' },
+  { id: 'ethereal',    name: 'Ethereal Prism Rod',   price: 410000, luck: 1050, control: 0.56, lure: 7.5,  resil: 0.46, maxKg: 85000,  color: '#f472b6' },
+  { id: 'astral',      name: 'Astral Sovereign Rod', price: 600000, luck: 1300, control: 0.60, lure: 8.5,  resil: 0.52, maxKg: 150000, color: '#fde047' },
+];
+
+const ENCHANTS = {
+  // Regular Enchant Relic Enchants
+  hasty:      { name: 'Hasty',        tier: 'regular', color: '#38bdf8', desc: '+55% Lure Speed',                         lurePct: 0.55 },
+  lucky:      { name: 'Lucky',        tier: 'regular', color: '#4ade80', desc: '+30 Luck',                                luck: 30 },
+  divine:     { name: 'Divine',       tier: 'regular', color: '#fde047', desc: '+45 Luck, +20% Lure, +20% Resilience',    luck: 45, lurePct: 0.20, resil: 0.20 },
+  controlled: { name: 'Controlled',   tier: 'regular', color: '#facc15', desc: '+15% Bar Control',                        control: 0.15 },
+  resilient:  { name: 'Resilient',    tier: 'regular', color: '#c084fc', desc: '+35% Resilience',                         resil: 0.35 },
+  steady:     { name: 'Steady',       tier: 'regular', color: '#60a5fa', desc: '+25% Progress Speed',                     prog: 0.25 },
+  storming:   { name: 'Storming',     tier: 'regular', color: '#22d3ee', desc: '+95 Luck & +45% Lure during Rain',        rainLuck: 95, rainLure: 0.45 },
+  quality:    { name: 'Quality',      tier: 'regular', color: '#a7f3d0', desc: '+20 Luck, +15% Lure, +5% Ctrl & Prog',    luck: 20, lurePct: 0.15, control: 0.05, prog: 0.05 },
+  insight:    { name: 'Insight',      tier: 'regular', color: '#818cf8', desc: '+50% XP gained',                          xpMult: 1.5 },
+  seaking:    { name: 'Sea King',     tier: 'regular', color: '#fb923c', desc: '+20% Fish Weight',                        weightMult: 1.2 },
+  mutated:    { name: 'Mutated',      tier: 'regular', color: '#f472b6', desc: '+60% Mutation chance',                    mutBoost: 1.6 },
+  scavenger:  { name: 'Scavenger',    tier: 'regular', color: '#2dd4bf', desc: '3× Enchant Relic drop rate',              relicMult: 3 },
+  // Exalted Relic Enchants
+  mystical:   { name: 'Mystical',     tier: 'exalted', color: '#e879f9', desc: '+45 Luck, +45% Resil, +20% Lure, +12% Prog', luck: 45, resil: 0.45, lurePct: 0.20, prog: 0.12 },
+  immortal:   { name: 'Immortal',     tier: 'exalted', color: '#fbbf24', desc: '+90 Luck, +30% Progress Speed',           luck: 90, prog: 0.30 },
+  quantum:    { name: 'Quantum',      tier: 'exalted', color: '#fb7185', desc: 'High chance for Subspace (5×) mutation!', subspaceChance: 0.22 },
+  overlord:   { name: 'Sea Overlord', tier: 'exalted', color: '#f97316', desc: '+50% Fish Weight',                        weightMult: 1.5 },
+  invincible: { name: 'Invincible',   tier: 'exalted', color: '#e0f2fe', desc: 'No Max Kg penalty + +20% Control',        invincible: true, control: 0.20 },
+  piercing:   { name: 'Piercing',     tier: 'exalted', color: '#fef08a', desc: 'Auto-slashes fish for +6% progress!',     piercing: true },
+};
+
+const BAITS = [
+  { id: 'none',    name: 'None',         price: 0,   luck: 0,  lure: 0,    desc: 'No bonus' },
+  { id: 'worm',    name: 'Worm',         price: 15,  luck: 10, lure: 0.12, desc: '+10 Luck, +12% Lure Speed' },
+  { id: 'minnow',  name: 'Minnow',       price: 35,  luck: 22, lure: 0.20, desc: '+22 Luck, +20% Lure Speed' },
+  { id: 'squid',   name: 'Squid',        price: 75,  luck: 42, lure: 0.30, desc: '+42 Luck, +30% Lure Speed' },
+  { id: 'truffle', name: 'Truffle Worm', price: 160, luck: 85, lure: 0.45, desc: '+85 Luck, +45% Lure Speed' },
+];
+
+const TOTEMS = [
+  { id: 'sundial',     name: 'Sundial Totem',     price: 2000,  icon: '🌗', desc: 'Switches Day ↔ Night immediately' },
+  { id: 'tempest',     name: 'Tempest Totem',     price: 2000,  icon: '🌧', desc: 'Forces Rainy weather (+18 Luck, 60s)' },
+  { id: 'smokescreen', name: 'Smokescreen Totem', price: 2000,  icon: '🌫', desc: 'Forces Foggy weather (+12 Luck, 60s)' },
+  { id: 'aurora',      name: 'Aurora Totem',      price: 12000, icon: '✨', desc: 'Summons Aurora Borealis (+55 Luck, 75s)' },
+  { id: 'bosscall',    name: "Poseidon's Call",   price: 15000, icon: '🔱', desc: 'Immediately triggers a Boss Hunt!' },
+];
+
+const BOATS = [
+  { id: 'dock',       name: 'Dock (No Boat)',   price: 0,      luck: 0,   lurePct: 0,    weightMult: 1.0,  bossBonus: 0,    color: '#6b4423', desc: 'Fish from the shore dock' },
+  { id: 'rowboat',    name: 'Rowboat',          price: 700,    luck: 8,   lurePct: 0.08, weightMult: 1.05, bossBonus: 0.02, color: '#92400e', desc: '+8 Luck, +8% Lure, +5% Weight' },
+  { id: 'hovercraft', name: 'Hovercraft',       price: 7000,   luck: 20,  lurePct: 0.15, weightMult: 1.08, bossBonus: 0.05, color: '#475569', desc: '+20 Luck, +15% Lure, +5% Boss rate' },
+  { id: 'sloop',      name: 'Sloop',            price: 18000,  luck: 36,  lurePct: 0.20, weightMult: 1.12, bossBonus: 0.08, color: '#78350f', desc: '+36 Luck, +20% Lure, +12% Weight' },
+  { id: 'jetski',     name: 'Jetski',           price: 50000,  luck: 52,  lurePct: 0.35, weightMult: 1.10, bossBonus: 0.12, color: '#0284c7', desc: '+52 Luck, +35% Lure, +12% Boss rate' },
+  { id: 'galleon',    name: 'Royal Galleon',    price: 120000, luck: 85,  lurePct: 0.28, weightMult: 1.20, bossBonus: 0.16, color: '#b45309', desc: '+85 Luck, +28% Lure, +20% Weight, +16% Boss' },
+  { id: 'dutchman',   name: 'Flying Dutchman',  price: 260000, luck: 135, lurePct: 0.38, weightMult: 1.28, bossBonus: 0.22, color: '#134e4a', desc: '+135 Luck, +38% Lure, +28% Weight, +22% Boss' },
+];
+
+const ZONES = [
+  {
+    id: 'moosewood', name: 'Moosewood Dock', cost: 0, track: 'Moosewood Morning',
+    skyDay: ['#38bdf8', '#bae6fd'], skyNight: ['#0b192c', '#1e3a5f'],
+    waterTop: '#0ea5e9', waterBot: '#0369a1', dockColor: '#6b4423', accent: '#38bdf8'
+  },
+  {
+    id: 'roslit', name: 'Roslit Bay', cost: 450, track: 'Roslit Breeze',
+    skyDay: ['#fb7185', '#fde68a'], skyNight: ['#1f1635', '#4c1d4b'],
+    waterTop: '#0d9488', waterBot: '#115e59', dockColor: '#7c2d12', accent: '#fb923c'
+  },
+  {
+    id: 'snowcap', name: 'Snowcap Island', cost: 1600, track: 'Snowcap Frost',
+    skyDay: ['#60a5fa', '#e0f2fe'], skyNight: ['#091526', '#1e3a5f'],
+    waterTop: '#0284c7', waterBot: '#0c4a6e', dockColor: '#94a3b8', accent: '#bae6fd'
+  },
+  {
+    id: 'desolate', name: 'Desolate Deep', cost: 4200, track: 'Starlight Cavern',
+    skyDay: ['#1e1b4b', '#312e81'], skyNight: ['#05040d', '#1e1b4b'],
+    waterTop: '#4338ca', waterBot: '#1e1b4b', dockColor: '#334155', accent: '#a78bfa'
+  },
+  {
+    id: 'sunstone', name: 'Sunstone Island', cost: 9500, track: 'Golden Sunstone',
+    skyDay: ['#f97316', '#fde047'], skyNight: ['#2d142c', '#801336'],
+    waterTop: '#06b6d4', waterBot: '#155e75', dockColor: '#9a3412', accent: '#fbbf24'
+  },
+  {
+    id: 'depths', name: 'The Depths', cost: 22000, track: 'Ember Abyss',
+    skyDay: ['#450a0a', '#7f1d1d'], skyNight: ['#1f0404', '#450a0a'],
+    waterTop: '#991b1b', waterBot: '#1e1b4b', dockColor: '#475569', accent: '#f87171'
+  },
+  {
+    id: 'forsaken', name: 'Forsaken Shores', cost: 48000, track: 'Forsaken Tide',
+    skyDay: ['#0f766e', '#5eead4'], skyNight: ['#042f2e', '#115e59'],
+    waterTop: '#0e7490', waterBot: '#083344', dockColor: '#5c3a21', accent: '#2dd4bf'
+  },
+  {
+    id: 'atlantis', name: 'Atlantis', cost: 95000, track: 'Atlantis Reverie',
+    skyDay: ['#0369a1', '#67e8f9'], skyNight: ['#082f49', '#0c4a6e'],
+    waterTop: '#0891b2', waterBot: '#164e63', dockColor: '#ca8a04', accent: '#67e8f9'
+  },
+];
+
+const WEATHERS = [
+  { id: 'clear',  label: '☀ Clear',  luckBonus: 0 },
+  { id: 'rain',   label: '🌧 Rainy',  luckBonus: 18 },
+  { id: 'fog',    label: '🌫 Foggy',  luckBonus: 12 },
+  { id: 'aurora', label: '✨ Aurora', luckBonus: 55 },
+];
+
+const BOSS_HUNTS = [
+  { id: 'meg',      label: '🦈 MEGALODON HUNT!',     color: '#fb7185', bg: 'rgba(244,63,94,0.32)',  pool: ['meg', 'anc_meg', 'ph_meg'], duration: 45 },
+  { id: 'kraken',   label: '🐙 KRAKEN HUNT!',        color: '#c084fc', bg: 'rgba(168,85,247,0.32)', pool: ['celest', 'void_krak'],    duration: 45 },
+  { id: 'serpent',  label: '🐉 SEA SERPENT HUNT!',   color: '#34d399', bg: 'rgba(16,185,129,0.28)', pool: ['nessie', 'tidal_serp'],   duration: 45 },
+  { id: 'whale',    label: '🐋 WHALE MIGRATION!',    color: '#fb923c', bg: 'rgba(249,115,22,0.28)', pool: ['magma', 'frost_whale'],   duration: 48 },
+  { id: 'storm',    label: '⚡ STORM LEVIATHAN!',    color: '#38bdf8', bg: 'rgba(14,165,233,0.30)', pool: ['aurora_s', 'volt_lev'],   duration: 42 },
+  { id: 'atlantis', label: '🔱 ATLANTIS LEVIATHAN!', color: '#67e8f9', bg: 'rgba(6,182,212,0.32)',  pool: ['poseidon_w', 'celest'],   duration: 45 },
+];
+
+const FISH_DB = [
+  // Common
+  { id:'anchovy',    name:'Anchovy',              rarity:'Common',    baseVal:14,   minKg:0.1,  maxKg:0.6,   color:'#94a3b8', fin:'#cbd5e1', shape:'slim',   zones:['moosewood','roslit'] },
+  { id:'mackerel',   name:'Mackerel',             rarity:'Common',    baseVal:20,   minKg:0.5,  maxKg:2.2,   color:'#64748b', fin:'#94a3b8', shape:'slim',   zones:['moosewood'] },
+  { id:'cod',        name:'Atlantic Cod',         rarity:'Common',    baseVal:26,   minKg:1.2,  maxKg:6.5,   color:'#85a392', fin:'#cbd5e1', shape:'round',  zones:['moosewood','snowcap'] },
+  { id:'perch',      name:'Sun Perch',            rarity:'Common',    baseVal:22,   minKg:0.4,  maxKg:1.8,   color:'#d97706', fin:'#fbbf24', shape:'round',  zones:['moosewood','roslit','sunstone'] },
+  { id:'trout',      name:'Brook Trout',          rarity:'Common',    baseVal:28,   minKg:0.8,  maxKg:3.4,   color:'#5b8c5a', fin:'#a3e635', shape:'slim',   zones:['moosewood','snowcap'] },
+  { id:'herring',    name:'Ice Herring',          rarity:'Common',    baseVal:32,   minKg:0.4,  maxKg:1.6,   color:'#7dd3fc', fin:'#e0f2fe', shape:'slim',   zones:['snowcap'] },
+  { id:'crabfish',   name:'Cave Goby',            rarity:'Common',    baseVal:38,   minKg:0.3,  maxKg:1.5,   color:'#6366f1', fin:'#a5b4fc', shape:'round',  zones:['desolate','depths'] },
+  // Uncommon
+  { id:'salmon',     name:'Sockeye Salmon',       rarity:'Uncommon',  baseVal:48,   minKg:2.0,  maxKg:9.0,   color:'#f97316', fin:'#fed7aa', shape:'slim',   zones:['moosewood','snowcap'] },
+  { id:'clown',      name:'Coral Clownfish',      rarity:'Uncommon',  baseVal:56,   minKg:0.2,  maxKg:1.1,   color:'#fb923c', fin:'#fff7ed', shape:'round',  zones:['roslit','sunstone'] },
+  { id:'flounder',   name:'Sand Flounder',        rarity:'Uncommon',  baseVal:52,   minKg:1.0,  maxKg:4.5,   color:'#a16207', fin:'#eab308', shape:'flat',   zones:['moosewood','roslit','sunstone'] },
+  { id:'puffer',     name:'Pufferfish',           rarity:'Uncommon',  baseVal:68,   minKg:0.8,  maxKg:3.8,   color:'#facc15', fin:'#fef08a', shape:'round',  zones:['roslit','forsaken'] },
+  { id:'char',       name:'Arctic Char',          rarity:'Uncommon',  baseVal:74,   minKg:1.5,  maxKg:7.2,   color:'#38bdf8', fin:'#f472b6', shape:'slim',   zones:['snowcap'] },
+  { id:'sunfish',    name:'Amber Sunfish',        rarity:'Uncommon',  baseVal:110,  minKg:4.0,  maxKg:18.0,  color:'#f59e0b', fin:'#fde68a', shape:'round',  zones:['sunstone'] },
+  // Rare
+  { id:'tuna',       name:'Bluefin Tuna',         rarity:'Rare',      baseVal:130,  minKg:8.0,  maxKg:45.0,  color:'#1d4ed8', fin:'#60a5fa', shape:'big',    zones:['moosewood','roslit','forsaken'] },
+  { id:'sword',      name:'Swordfish',            rarity:'Rare',      baseVal:175,  minKg:14.0, maxKg:80.0,  color:'#0284c7', fin:'#7dd3fc', shape:'sword',  zones:['roslit','snowcap','sunstone'] },
+  { id:'angler',     name:'Abyssal Angler',       rarity:'Rare',      baseVal:195,  minKg:3.0,  maxKg:18.0,  color:'#312e81', fin:'#facc15', shape:'round',  zones:['desolate','depths'] },
+  { id:'glacier',    name:'Glacier Pike',         rarity:'Rare',      baseVal:160,  minKg:4.0,  maxKg:22.0,  color:'#22d3ee', fin:'#e0f2fe', shape:'slim',   zones:['snowcap'] },
+  { id:'obsidian',   name:'Obsidian Barracuda',   rarity:'Rare',      baseVal:320,  minKg:6.0,  maxKg:34.0,  color:'#7f1d1d', fin:'#f87171', shape:'slim',   zones:['depths','forsaken'] },
+  { id:'siren',      name:'Siren Carp',           rarity:'Rare',      baseVal:420,  minKg:5.0,  maxKg:26.0,  color:'#06b6d4', fin:'#fde047', shape:'round',  zones:['atlantis'] },
+  // Legendary
+  { id:'golden',     name:'Golden Koi',           rarity:'Legendary', baseVal:340,  minKg:2.5,  maxKg:14.0,  color:'#fbbf24', fin:'#fef08a', shape:'round',  zones:['moosewood','roslit','sunstone'] },
+  { id:'shark',      name:'Frost Shark',          rarity:'Legendary', baseVal:460,  minKg:28.0, maxKg:160.0, color:'#64748b', fin:'#bae6fd', shape:'shark',  zones:['snowcap'] },
+  { id:'phantom',    name:'Phantom Eel',          rarity:'Legendary', baseVal:520,  minKg:6.0,  maxKg:38.0,  color:'#7c3aed', fin:'#c4b5fd', shape:'eel',    zones:['desolate','depths'] },
+  { id:'captain',    name:"Captain's Goldfish",   rarity:'Legendary', baseVal:980,  minKg:12.0, maxKg:65.0,  color:'#14b8a6', fin:'#fbbf24', shape:'big',    zones:['forsaken'] },
+  { id:'trident_f',  name:'Atlantean Ray',        rarity:'Legendary', baseVal:1450, minKg:25.0, maxKg:140.0, color:'#0891b2', fin:'#67e8f9', shape:'flat',   zones:['atlantis'] },
+  // Mythical
+  { id:'phoenix',    name:'Ember Marlin',         rarity:'Mythical',  baseVal:860,  minKg:18.0, maxKg:95.0,  color:'#f43f5e', fin:'#fde047', shape:'sword',  zones:['roslit','sunstone'] },
+  { id:'voidray',    name:'Void Manta',           rarity:'Mythical',  baseVal:1050, minKg:35.0, maxKg:220.0, color:'#4f46e5', fin:'#e879f9', shape:'flat',   zones:['desolate','depths'] },
+  { id:'crimson',    name:'Crimson Serpent',      rarity:'Mythical',  baseVal:2100, minKg:45.0, maxKg:260.0, color:'#b91c1c', fin:'#fca5a5', shape:'eel',    zones:['depths'] },
+  { id:'oracle',     name:'Oracle Dolphin',       rarity:'Mythical',  baseVal:3200, minKg:90.0, maxKg:420.0, color:'#22d3ee', fin:'#fef08a', shape:'whale',  zones:['atlantis'] },
+  { id:'volt_lev',   name:'Volt Leviathan',       rarity:'Mythical',  baseVal:2900, minKg:110,  maxKg:520,   color:'#0284c7', fin:'#fde047', shape:'eel',    zones:['moosewood','snowcap','forsaken'], boss:true },
+  // Exotic
+  { id:'meg',        name:'Megalodon',            rarity:'Exotic',    baseVal:3200, minKg:350,  maxKg:1400,  color:'#475569', fin:'#94a3b8', shape:'meg',    zones:['moosewood','roslit','forsaken'], boss:true },
+  { id:'aurora_s',   name:'Aurora Leviathan',     rarity:'Exotic',    baseVal:2600, minKg:90.0, maxKg:480.0, color:'#2dd4bf', fin:'#a78bfa', shape:'shark',  zones:['snowcap','moosewood','atlantis'], boss:true },
+  { id:'magma',      name:'Molten Whale',         rarity:'Exotic',    baseVal:2850, minKg:120,  maxKg:620,   color:'#ea580c', fin:'#fde047', shape:'whale',  zones:['roslit','desolate','sunstone'], boss:true },
+  { id:'frost_whale',name:'Frostbound Whale',     rarity:'Exotic',    baseVal:3600, minKg:280,  maxKg:1150,  color:'#38bdf8', fin:'#e0f2fe', shape:'whale',  zones:['snowcap','moosewood'], boss:true },
+  { id:'tidal_serp', name:'Tidal Leviathan',      rarity:'Exotic',    baseVal:3900, minKg:190,  maxKg:840,   color:'#0d9488', fin:'#5eead4', shape:'eel',    zones:['roslit','snowcap','forsaken'], boss:true },
+  // Secret
+  { id:'anc_meg',    name:'Ancient Megalodon',    rarity:'Secret',    baseVal:6800, minKg:500,  maxKg:2100,  color:'#7f1d1d', fin:'#f87171', shape:'meg',    zones:['desolate','snowcap','depths'], boss:true },
+  { id:'ph_meg',     name:'Phantom Megalodon',    rarity:'Secret',    baseVal:9200, minKg:650,  maxKg:2800,  color:'#312e81', fin:'#c084fc', shape:'meg',    zones:['desolate','moosewood','depths'], boss:true },
+  { id:'celest',     name:'Celestial Kraken',     rarity:'Secret',    baseVal:5400, minKg:180,  maxKg:980,   color:'#ec4899', fin:'#38bdf8', shape:'kraken', zones:['desolate','atlantis'], boss:true },
+  { id:'void_krak',  name:'Void Kraken',          rarity:'Secret',    baseVal:7800, minKg:320,  maxKg:1600,  color:'#4c1d95', fin:'#e879f9', shape:'kraken', zones:['desolate','moosewood','depths'], boss:true },
+  { id:'nessie',     name:'Spectral Nessie',      rarity:'Secret',    baseVal:6200, minKg:250,  maxKg:1400,  color:'#34d399', fin:'#fde68a', shape:'eel',    zones:['moosewood','snowcap','forsaken'], boss:true },
+  { id:'poseidon_w', name:"Poseidon's Leviathan", rarity:'Secret',    baseVal:12500,minKg:900,  maxKg:3800,  color:'#06b6d4', fin:'#fbbf24', shape:'meg',    zones:['atlantis'], boss:true },
+];
+
+// ==================== STATE & SAFE MIGRATION ====================
+const SAVE_KEY = 'stats360_fisch_save_v1';
+const LEGACY_KEY = 'fisch2d_save_v3';
+
+function freshDefaults() {
+  return {
+    coins: 50,
+    level: 1,
+    xp: 0,
+    ownedRods: ['flimsy'],
+    equippedRod: 'flimsy',
+    rodEnchants: {},
+    baitBag: { worm: 5 },
+    equippedBait: 'worm',
+    ownedBoats: ['dock'],
+    equippedBoat: 'dock',
+    relics: 0,
+    exaltedRelics: 0,
+    totems: {},
+    unlockedZones: ['moosewood'],
+    currentZone: 'moosewood',
+    inventory: [],
+    bestiary: {},
+    bestWeights: {},
+    streak: 0,
+    bestStreak: 0,
+    quest: null,
+    nextUid: 1,
+    musicMuted: false,
+    sfxMuted: false,
+  };
+}
+
+function loadState() {
+  const base = freshDefaults();
+  try {
+    let raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) raw = localStorage.getItem(LEGACY_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        const merged = {
+          ...base,
+          ...parsed,
+          rodEnchants: parsed.rodEnchants && typeof parsed.rodEnchants === 'object' ? parsed.rodEnchants : {},
+          baitBag: parsed.baitBag && typeof parsed.baitBag === 'object' ? parsed.baitBag : { worm: 5 },
+          ownedBoats: Array.isArray(parsed.ownedBoats) && parsed.ownedBoats.length ? parsed.ownedBoats : ['dock'],
+          totems: parsed.totems && typeof parsed.totems === 'object' ? parsed.totems : {},
+          ownedRods: Array.isArray(parsed.ownedRods) && parsed.ownedRods.length ? parsed.ownedRods : ['flimsy'],
+          unlockedZones: Array.isArray(parsed.unlockedZones) && parsed.unlockedZones.length ? parsed.unlockedZones : ['moosewood'],
+          inventory: Array.isArray(parsed.inventory) ? parsed.inventory : [],
+          bestiary: parsed.bestiary && typeof parsed.bestiary === 'object' ? parsed.bestiary : {},
+          bestWeights: parsed.bestWeights && typeof parsed.bestWeights === 'object' ? parsed.bestWeights : {},
+        };
+        if (!merged.ownedBoats.includes('dock')) merged.ownedBoats.unshift('dock');
+        return merged;
+      }
+    }
+  } catch (e) {}
+  return base;
+}
+
+let state = loadState();
+if (!state.quest) state.quest = makeQuest();
+
+function saveState() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+function allocUid() {
+  state.nextUid = (state.nextUid || 1) + 1;
+  return `${Date.now()}_${state.nextUid}`;
+}
+
+// ==================== AUDIO ENGINE (RELAXING FISCH-INSPIRED PIANO) ====================
+let audioCtx = null;
+let reverbNode = null;
+let musicGain = null;
+let sfxGain = null;
+let waveGain = null;
+let rainGain = null;
+let musicTimer = null;
+let musicStarted = false;
+let stepIdx = 0;
+let lastTrackZone = '';
+let inAltarModal = false;
+
+const NOTE_FREQ = {
+  C2:65.41, D2:73.42, Eb2:77.78, E2:82.41, F2:87.31, Fs2:92.50, G2:98.00, Gs2:103.83, A2:110.00, Bb2:116.54, B2:123.47,
+  C3:130.81, D3:146.83, Eb3:155.56, E3:164.81, F3:174.61, Fs3:185.00, G3:196.00, Gs3:207.65, A3:220.00, Bb3:233.08, B3:246.94,
+  C4:261.63, Cs4:277.18, D4:293.66, Eb4:311.13, E4:329.63, F4:349.23, Fs4:369.99, G4:392.00, Gs4:415.30, A4:440.00, Bb4:466.16, B4:493.88,
+  C5:523.25, Cs5:554.37, D5:587.33, Eb5:622.25, E5:659.25, F5:698.46, Fs5:739.99, G5:783.99, Gs5:830.61, A5:880.00, Bb5:932.33, B5:987.77,
+  C6:1046.50, Eb6:1244.51, G6:1567.98
+};
+
+// Zone-specific soothing piano chord progressions & melodies (inspired by Fisch's ambient & Gymnopédie piano soundtracks)
+const ZONE_MUSIC = {
+  moosewood: {
+    bpmMs: 920, waltz: true, bright: 1550,
+    bars: [
+      { bass: 'F2', chord: ['A3','C4','E4'], mel: ['A4','C5',null,'G4'] },
+      { bass: 'C3', chord: ['G3','B3','E4'], mel: ['E4',null,'G4','A4'] },
+      { bass: 'D3', chord: ['F3','A3','C4'], mel: ['F4','A4','C5',null] },
+      { bass: 'A2', chord: ['E3','G3','C4'], mel: ['E4',null,'D4','C4'] },
+    ]
+  },
+  roslit: {
+    bpmMs: 820, waltz: false, bright: 1850,
+    bars: [
+      { bass: 'G2', chord: ['B3','D4','Fs4'], mel: ['B4',null,'D5','B4'] },
+      { bass: 'E2', chord: ['G3','B3','D4'],  mel: ['G4','A4',null,'B4'] },
+      { bass: 'C3', chord: ['E3','G3','B3'],  mel: ['E5',null,'D5','B4'] },
+      { bass: 'D3', chord: ['Fs3','A3','B3'], mel: ['A4',null,'Fs4',null] },
+    ]
+  },
+  snowcap: {
+    bpmMs: 1020, waltz: true, bright: 2400,
+    bars: [
+      { bass: 'Eb2', chord: ['G3','Bb3','D4'], mel: ['G5','Eb5',null] },
+      { bass: 'C3',  chord: ['Eb3','G3','Bb3'], mel: ['D5',null,'Bb4'] },
+      { bass: 'Gs2', chord: ['C4','Eb4','G4'], mel: ['C5','Eb5','G5'] },
+      { bass: 'Bb2', chord: ['D3','Eb3','G3'], mel: ['F5',null,'D5'] },
+    ]
+  },
+  desolate: { // Gymnopédie No. 1 inspired sparse waltz
+    bpmMs: 1120, waltz: true, bright: 1250,
+    bars: [
+      { bass: 'G2', chord: ['B3','D4','Fs4'], mel: ['Fs5',null,'A4'] },
+      { bass: 'D2', chord: ['A3','Cs4','Fs4'], mel: ['E5','Cs5',null] },
+      { bass: 'G2', chord: ['B3','D4','Fs4'], mel: ['D5',null,'B4'] },
+      { bass: 'D2', chord: ['A3','Cs4','Fs4'], mel: ['A4',null,null] },
+    ]
+  },
+  sunstone: {
+    bpmMs: 850, waltz: false, bright: 1950,
+    bars: [
+      { bass: 'D3', chord: ['Fs3','A3','E4'], mel: ['A4','D5','E5',null] },
+      { bass: 'B2', chord: ['D3','Fs3','A3'], mel: ['Fs5',null,'D5','B4'] },
+      { bass: 'G2', chord: ['B3','D4','Fs4'], mel: ['D5','B4',null,'A4'] },
+      { bass: 'A2', chord: ['Cs4','E4','Fs4'], mel: ['E4',null,'A4',null] },
+    ]
+  },
+  depths: {
+    bpmMs: 1150, waltz: true, bright: 1050,
+    bars: [
+      { bass: 'A2', chord: ['C3','E3','G3','B3'], mel: ['E4',null,'C4'] },
+      { bass: 'F2', chord: ['A3','C4','E4'],      mel: ['A4','G4',null] },
+      { bass: 'D2', chord: ['F3','A3','C4'],      mel: ['F4',null,'D4'] },
+      { bass: 'E2', chord: ['Gs3','B3','D4'],     mel: ['E4',null,null] },
+    ]
+  },
+  forsaken: {
+    bpmMs: 960, waltz: true, bright: 1450,
+    bars: [
+      { bass: 'E2', chord: ['G3','B3','D4'], mel: ['B4','G4',null] },
+      { bass: 'C3', chord: ['E3','G3','B3'], mel: ['E5',null,'D5'] },
+      { bass: 'G2', chord: ['B3','D4','Fs4'],mel: ['B4','A4',null] },
+      { bass: 'Fs2',chord: ['A3','D4','E4'], mel: ['Fs4',null,null] },
+    ]
+  },
+  atlantis: {
+    bpmMs: 1040, waltz: false, bright: 2600,
+    bars: [
+      { bass: 'B2',  chord: ['Eb4','Fs4','Bb4'], mel: ['Fs5','Eb5','B5',null] },
+      { bass: 'Gs2', chord: ['B3','Eb4','Fs4'],  mel: ['Eb5',null,'Bb4','Fs4'] },
+      { bass: 'E2',  chord: ['Gs3','B3','Eb4'],  mel: ['Gs5','Fs5',null,'Eb5'] },
+      { bass: 'Fs2', chord: ['Bb3','Cs4','Gs4'], mel: ['Cs5',null,'Fs4',null] },
+    ]
+  },
+};
+
+function createReverbImpulse(ctxA, seconds = 2.6, decay = 2.2) {
+  const len = Math.floor(ctxA.sampleRate * seconds);
+  const buf = ctxA.createBuffer(2, len, ctxA.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const data = buf.getChannelData(ch);
+    for (let i = 0; i < len; i++) {
+      const env = Math.pow(1 - i / len, decay);
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+  }
+  return buf;
+}
+
+function createNoiseBuffer(ctxA, mode = 'pink') {
+  const len = ctxA.sampleRate * 3;
+  const buf = ctxA.createBuffer(1, len, ctxA.sampleRate);
+  const d = buf.getChannelData(0);
+  if (mode === 'brown') {
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      d[i] = (last + 0.02 * w) / 1.02;
+      last = d[i];
+      d[i] *= 3.0;
+    }
+  } else {
+    let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      b0 = 0.99886*b0 + w*0.0555179;
+      b1 = 0.99332*b1 + w*0.0750759;
+      b2 = 0.96900*b2 + w*0.1538520;
+      b3 = 0.86650*b3 + w*0.3104856;
+      b4 = 0.55000*b4 + w*0.5329522;
+      b5 = -0.7616*b5 - w*0.0168980;
+      d[i] = (b0+b1+b2+b3+b4+b5+b6+w*0.5362) * 0.06;
+      b6 = w*0.115926;
+    }
+  }
+  return buf;
+}
+
+function ensureAudio() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    audioCtx = new AC();
+    musicGain = audioCtx.createGain();
+    musicGain.gain.value = state.musicMuted ? 0 : 0.34;
+    sfxGain = audioCtx.createGain();
+    sfxGain.gain.value = state.sfxMuted ? 0 : 0.9;
+
+    reverbNode = audioCtx.createConvolver();
+    reverbNode.buffer = createReverbImpulse(audioCtx, 2.5, 2.3);
+    const revWet = audioCtx.createGain();
+    revWet.gain.value = 0.42;
+
+    musicGain.connect(audioCtx.destination);
+    musicGain.connect(reverbNode);
+    reverbNode.connect(revWet);
+    revWet.connect(audioCtx.destination);
+    sfxGain.connect(audioCtx.destination);
+
+    // Gentle ocean wave ambience
+    const waveSrc = audioCtx.createBufferSource();
+    waveSrc.buffer = createNoiseBuffer(audioCtx, 'brown');
+    waveSrc.loop = true;
+    const waveFilter = audioCtx.createBiquadFilter();
+    waveFilter.type = 'lowpass';
+    waveFilter.frequency.value = 260;
+    waveGain = audioCtx.createGain();
+    waveGain.gain.value = 0.06;
+    const lfo = audioCtx.createOscillator();
+    const lfoAmt = audioCtx.createGain();
+    lfo.frequency.value = 0.11;
+    lfoAmt.gain.value = 0.032;
+    lfo.connect(lfoAmt);
+    lfoAmt.connect(waveGain.gain);
+    lfo.start();
+    waveSrc.connect(waveFilter);
+    waveFilter.connect(waveGain);
+    waveGain.connect(musicGain);
+    waveSrc.start();
+
+    // Soft rain ambience (volume scales in loop)
+    const rainSrc = audioCtx.createBufferSource();
+    rainSrc.buffer = createNoiseBuffer(audioCtx, 'pink');
+    rainSrc.loop = true;
+    const rainFilter = audioCtx.createBiquadFilter();
+    rainFilter.type = 'bandpass';
+    rainFilter.frequency.value = 1800;
+    rainFilter.Q.value = 0.6;
+    rainGain = audioCtx.createGain();
+    rainGain.gain.value = 0;
+    rainSrc.connect(rainFilter);
+    rainFilter.connect(rainGain);
+    rainGain.connect(musicGain);
+    rainSrc.start();
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  if (!musicStarted) {
+    musicStarted = true;
+    startMusicLoop();
+    toast(`♪ Now Playing: ${getZone().track} (Piano)`);
+  }
+  return true;
+}
+
+function playPianoNote(freq, dur = 2.6, vel = 0.14, bright = 1600) {
+  if (!audioCtx || !musicGain || state.musicMuted || !freq) return;
+  const now = audioCtx.currentTime;
+  const filt = audioCtx.createBiquadFilter();
+  filt.type = 'lowpass';
+  filt.frequency.setValueAtTime(bright * (0.7 + vel * 2.2), now);
+  filt.frequency.exponentialRampToValueAtTime(Math.max(220, freq * 1.4), now + dur * 0.75);
+
+  const env = audioCtx.createGain();
+  env.gain.setValueAtTime(0.0001, now);
+  env.gain.linearRampToValueAtTime(vel, now + 0.018);
+  env.gain.exponentialRampToValueAtTime(vel * 0.42, now + 0.28);
+  env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+  // Warm felt piano oscillators
+  const o1 = audioCtx.createOscillator();
+  o1.type = 'sine';
+  o1.frequency.setValueAtTime(freq, now);
+
+  const o2 = audioCtx.createOscillator();
+  o2.type = 'triangle';
+  o2.frequency.setValueAtTime(freq * 2, now);
+  o2.detune.value = 1.6;
+  const g2 = audioCtx.createGain();
+  g2.gain.value = 0.18;
+
+  const o3 = audioCtx.createOscillator();
+  o3.type = 'sine';
+  o3.frequency.setValueAtTime(freq * 3, now);
+  const g3 = audioCtx.createGain();
+  g3.gain.value = 0.045;
+
+  o1.connect(filt);
+  o2.connect(g2); g2.connect(filt);
+  o3.connect(g3); g3.connect(filt);
+  filt.connect(env);
+  env.connect(musicGain);
+
+  o1.start(now); o2.start(now); o3.start(now);
+  o1.stop(now + dur + 0.05); o2.stop(now + dur + 0.05); o3.stop(now + dur + 0.05);
+}
+
+function playPadBed(freqs, dur = 4.2, vol = 0.026) {
+  if (!audioCtx || !musicGain || state.musicMuted) return;
+  const now = audioCtx.currentTime;
+  const filt = audioCtx.createBiquadFilter();
+  filt.type = 'lowpass';
+  filt.frequency.value = 540;
+  filt.connect(musicGain);
+  freqs.forEach(f => {
+    const o = audioCtx.createOscillator();
+    o.type = 'sine';
+    o.frequency.value = f;
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(vol, now + 1.2);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    o.connect(g); g.connect(filt);
+    o.start(now); o.stop(now + dur + 0.1);
+  });
+}
+
+function startMusicLoop() {
+  clearTimeout(musicTimer);
+  const tick = () => {
+    const key = inAltarModal ? 'desolate' : state.currentZone;
+    const theme = ZONE_MUSIC[key] || ZONE_MUSIC.moosewood;
+    const barCount = theme.bars.length;
+    const beatsPerBar = theme.waltz ? 3 : 4;
+    const barIdx = Math.floor(stepIdx / beatsPerBar) % barCount;
+    const beat = stepIdx % beatsPerBar;
+    const bar = theme.bars[barIdx];
+
+    if (!document.hidden && !state.musicMuted && audioCtx && audioCtx.state === 'running') {
+      const bright = theme.bright;
+      if (beat === 0) {
+        playPianoNote(NOTE_FREQ[bar.bass], 3.8, activeBoss ? 0.13 : 0.10, bright * 0.7);
+        playPadBed([NOTE_FREQ[bar.bass] * 2, ...bar.chord.slice(0, 2).map(n => NOTE_FREQ[n]).filter(Boolean)], theme.bpmMs * beatsPerBar / 1000 + 0.9, activeBoss ? 0.022 : 0.017);
+      } else if (beat === 1 || (beatsPerBar === 4 && beat === 2)) {
+        // Soft rolling chord voicing
+        bar.chord.forEach((n, ci) => {
+          setTimeout(() => {
+            if (!state.musicMuted) playPianoNote(NOTE_FREQ[n], 2.5, 0.048 + Math.random() * 0.014, bright * 0.85);
+          }, ci * 36);
+        });
+      }
+      const melNote = bar.mel[beat];
+      if (melNote && NOTE_FREQ[melNote]) {
+        const octShift = (Math.random() < 0.14 && !theme.waltz) ? 2 : 1;
+        playPianoNote(NOTE_FREQ[melNote] * octShift, 2.9, 0.072 + Math.random() * 0.018, bright);
+      }
+      // Occasional soft high sparkle on Aurora weather
+      if (getWeather().id === 'aurora' && Math.random() < 0.35 && bar.chord.length) {
+        const sp = NOTE_FREQ[bar.chord[Math.floor(Math.random() * bar.chord.length)]] * 4;
+        if (sp < 2200) playPianoNote(sp, 2.4, 0.025, 2800);
+      }
+    }
+
+    if (lastTrackZone !== key) {
+      lastTrackZone = key;
+    }
+    stepIdx++;
+    musicTimer = setTimeout(tick, theme.bpmMs);
+  };
+  tick();
+}
+
+function playTone(freq, dur, type = 'sine', vol = 0.12, endFreq = null) {
+  if (state.sfxMuted || !audioCtx || !sfxGain) return;
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  if (endFreq) o.frequency.exponentialRampToValueAtTime(endFreq, audioCtx.currentTime + dur);
+  g.gain.setValueAtTime(vol, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+  o.connect(g); g.connect(sfxGain);
+  o.start(); o.stop(audioCtx.currentTime + dur);
+}
+function playSplash() { playTone(320, 0.22, 'triangle', 0.14, 90); playTone(520, 0.12, 'sine', 0.07, 160); }
+function playShake() { playTone(440 + Math.random() * 140, 0.08, 'sine', 0.08, 620); }
+function playBite(special = false) {
+  if (special) {
+    playTone(880, 0.11, 'triangle', 0.11, 1320);
+    setTimeout(() => playTone(1320, 0.16, 'sine', 0.11, 1760), 95);
+  } else {
+    playTone(740, 0.1, 'square', 0.075, 980);
+    setTimeout(() => playTone(980, 0.14, 'square', 0.075, 1280), 85);
+  }
+}
+function playCatch() { playTone(523, 0.12, 'sine', 0.11); setTimeout(() => playTone(659, 0.12, 'sine', 0.11), 85); setTimeout(() => playTone(784, 0.24, 'sine', 0.13), 170); }
+function playFail() { playTone(260, 0.24, 'sawtooth', 0.07, 120); }
+function playSlash() { playTone(920, 0.09, 'sawtooth', 0.06, 260); }
+
+// ==================== CANVAS & GAMEPLAY STATE ====================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let W = window.innerWidth, H = window.innerHeight;
+function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+window.addEventListener('resize', resize); resize();
+
+let timeOfDay = 0.28; // 0.08..0.55 = Day, else Night
+let weatherIdx = 0;
+let weatherTimer = 0;
+let weatherDuration = 55;
+let activeBoss = null;
+let bossTimer = 0;
+let bossNextCheck = 26;
+
+const stars = Array.from({ length: 72 }, () => ({ x: Math.random(), y: Math.random() * 0.56, s: Math.random() * 1.8 + 0.5, p: Math.random() * 6 }));
+const rainDrops = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), l: 11 + Math.random() * 13, v: 0.55 + Math.random() * 0.35 }));
+const ambientParticles = Array.from({ length: 28 }, () => ({ x: Math.random(), y: Math.random(), r: 1.5 + Math.random() * 2.5, v: 0.03 + Math.random() * 0.06, p: Math.random() * 6.28 }));
+let ripples = [];
+let jumperFish = null;
+let nextJumpTimer = 5 + Math.random() * 8;
+
+let phase = 'idle'; // idle | charging | casting | waiting | bite | reeling
+let castPower = 0;
+let castDir = 1;
+let castProgress = 0;
+let bobber = { x: 0, y: 0, tx: 0, ty: 0, xFrac: 0.5, depthFrac: 0.2, phase: 0 };
+let waitTimer = 0;
+let biteTimer = 0;
+let biteKind = 'fish'; // fish | relic | exalted | chest
+let hookedFish = null;
+let catchModalOpenedAt = 0;
+
+let isHolding = false;
+let barPos = 0.35;
+let barVel = 0;
+let fishPos = 0.5;
+let fishTarget = 0.5;
+let fishTimer = 0;
+let reelProg = 0.28;
+let imperfectTime = 0;
+let piercingTimer = 0;
+
+function getRod() { return RODS.find(r => r.id === state.equippedRod) || RODS[0]; }
+function getRodEnchant(rodId = state.equippedRod) {
+  const eid = state.rodEnchants[rodId];
+  return eid && ENCHANTS[eid] ? ENCHANTS[eid] : null;
+}
+function getBait() { return BAITS.find(b => b.id === state.equippedBait) || BAITS[0]; }
+function getBoat() { return BOATS.find(b => b.id === state.equippedBoat) || BOATS[0]; }
+function getZone() { return ZONES.find(z => z.id === state.currentZone) || ZONES[0]; }
+function getWeather() { return WEATHERS[weatherIdx]; }
+function isNightTime() { return timeOfDay > 0.55 || timeOfDay < 0.08; }
+function xpNeeded(lvl) { return Math.floor(85 + (lvl - 1) * 58); }
+
+function getEffectiveStats() {
+  const rod = getRod();
+  const ench = getRodEnchant(rod.id);
+  const bait = getBait();
+  const baitActive = bait.id !== 'none' && (state.baitBag[bait.id] || 0) > 0;
+  const boat = getBoat();
+  const w = getWeather();
+  const raining = w.id === 'rain';
+
+  const luck = rod.luck
+    + (baitActive ? bait.luck : 0)
+    + boat.luck
+    + w.luckBonus
+    + Math.min(40, state.streak * 2)
+    + (ench?.luck || 0)
+    + (raining && ench?.rainLuck ? ench.rainLuck : 0);
+
+  const lurePct = (baitActive ? bait.lure : 0)
+    + boat.lurePct
+    + (ench?.lurePct || 0)
+    + (raining && ench?.rainLure ? ench.rainLure : 0);
+  const lure = +(rod.lure * (1 + lurePct)).toFixed(2);
+  const control = Math.min(0.68, rod.control + (ench?.control || 0));
+  const resil = Math.min(0.85, (rod.resil || 0) + (ench?.resil || 0));
+  const prog = ench?.prog || 0;
+  const weightMult = boat.weightMult * (ench?.weightMult || 1);
+  const xpMult = (ench?.xpMult || 1) * (1 + Math.min(0.5, state.streak * 0.04));
+  const relicMult = ench?.relicMult || 1;
+  const mutBoost = ench?.mutBoost || 1;
+  const bossBonus = boat.bossBonus;
+
+  return { luck, lure, control, resil, prog, weightMult, xpMult, relicMult, mutBoost, bossBonus, rod, ench, bait, baitActive, boat };
+}
+
+function getRodOrigin(waterY) {
+  const dockW = Math.min(250, W * 0.27);
+  const dockY = waterY - 26;
+  const boat = getBoat();
+  if (boat.id !== 'dock') {
+    const bx = dockW + 78;
+    const by = waterY - 2;
+    const ax = bx + 18, ay = by - 8;
+    return { dockW, dockY, onBoat: true, bx, by, ax, ay, tipX: ax + 68, tipY: ay - 62 };
+  }
+  const ax = dockW - 60, ay = dockY;
+  return { dockW, dockY, onBoat: false, bx: 0, by: 0, ax, ay, tipX: ax + 68, tipY: ay - 62 };
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.opacity = '1';
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.style.opacity = '0'; }, 2500);
+}
+
+function spawnFloatPop(x, y, text, color = '#bae6fd') {
+  const d = document.createElement('div');
+  d.className = 'float-pop';
+  d.style.left = `${x}px`;
+  d.style.top = `${y}px`;
+  d.style.color = color;
+  d.textContent = text;
+  document.body.appendChild(d);
+  setTimeout(() => d.remove(), 680);
+}
+
+function updateHUD() {
+  const st = getEffectiveStats();
+  document.getElementById('coinsText').textContent = `C$ ${state.coins.toLocaleString()}`;
+  document.getElementById('lvlText').textContent = state.level;
+  const need = xpNeeded(state.level);
+  document.getElementById('xpText').textContent = `${state.xp}/${need}`;
+  document.getElementById('xpFill').style.width = `${Math.min(100, (state.xp / need) * 100)}%`;
+
+  const sb = document.getElementById('streakBadge');
+  if (state.streak >= 2) {
+    sb.style.display = 'inline-block';
+    sb.textContent = `🔥 ${state.streak}`;
+  } else sb.style.display = 'none';
+
+  document.getElementById('zoneName').textContent = getZone().name;
+  document.getElementById('timeBadge').textContent = isNightTime() ? '🌙 Night' : '☀ Day';
+  document.getElementById('weatherBadge').textContent = getWeather().label;
+
+  const bb = document.getElementById('bossBadge');
+  if (activeBoss) {
+    bb.style.display = 'inline-block';
+    bb.textContent = `${activeBoss.label} ${Math.max(0, Math.ceil(bossTimer))}s`;
+    bb.style.background = activeBoss.bg;
+    bb.style.borderColor = activeBoss.color;
+  } else {
+    bb.style.display = 'none';
+  }
+
+  document.getElementById('invCount').textContent = state.inventory.length;
+  document.getElementById('relicBadge').textContent = (state.relics || 0) + (state.exaltedRelics || 0);
+
+  const qBtn = document.getElementById('btnQuest');
+  if (state.quest && state.quest.progress >= state.quest.goal) {
+    qBtn.classList.add('quest-ready');
+    qBtn.textContent = '📜 Claim!';
+  } else {
+    qBtn.classList.remove('quest-ready');
+    qBtn.textContent = '📜 Quest';
+  }
+
+  const eqRodEl = document.getElementById('eqRod');
+  eqRodEl.innerHTML = st.ench
+    ? `<span style="color:${st.ench.color}">${st.ench.name}</span> ${st.rod.name}`
+    : st.rod.name;
+
+  const bCnt = state.baitBag[st.bait.id] || 0;
+  document.getElementById('eqBait').textContent = st.bait.id === 'none' ? 'None' : `${st.bait.name} (${bCnt})`;
+  document.getElementById('eqBoat').textContent = st.boat.id === 'dock' ? 'Dock' : st.boat.name;
+  document.getElementById('eqStats').textContent = `🍀+${st.luck} ⚡${st.lure}x`;
+
+  const mBtn = document.getElementById('btnMusic');
+  mBtn.classList.toggle('muted', !!state.musicMuted);
+  mBtn.textContent = state.musicMuted ? '🎵✕' : '🎵';
+  const sBtn = document.getElementById('btnMute');
+  sBtn.classList.toggle('muted', !!state.sfxMuted);
+  sBtn.textContent = state.sfxMuted ? '🔇' : '🔊';
+
+  saveState();
+}
+
+function setHint(html, showCancel = false, visible = true) {
+  const wrap = document.getElementById('centerHintWrap');
+  document.getElementById('centerHint').innerHTML = html;
+  document.getElementById('cancelCastBtn').style.display = showCancel ? 'inline-block' : 'none';
+  wrap.style.opacity = visible ? '1' : '0';
+}
+
+function hideShakeBtn() { document.getElementById('shakeBtn').style.display = 'none'; }
+
+function placeShakeBtn() {
+  const btn = document.getElementById('shakeBtn');
+  const rod = getRod();
+  btn.classList.toggle('big', !!rod.steadyPassive);
+  const px = Math.round(W * (0.28 + Math.random() * 0.50));
+  const py = Math.round(H * (0.48 + Math.random() * 0.28));
+  btn.style.left = `${px}px`;
+  btn.style.top = `${py}px`;
+  btn.style.display = 'flex';
+}
+
+function triggerShake() {
+  if (phase !== 'waiting') return;
+  ensureAudio();
+  const btn = document.getElementById('shakeBtn');
+  const r = btn.getBoundingClientRect();
+  const cut = getRod().steadyPassive ? 1.5 : 0.85;
+  waitTimer -= cut;
+  playShake();
+  spawnFloatPop(r.left + r.width / 2, r.top, `-${cut.toFixed(1)}s`, '#7dd3fc');
+  ripples.push({ x: bobber.x, y: bobber.y, r: 4, a: 0.75 });
+  if (waitTimer > 0.1) placeShakeBtn();
+  else hideShakeBtn();
+}
+
+document.getElementById('shakeBtn').addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  e.preventDefault();
+  triggerShake();
+});
+
+function cancelCast() {
+  if (phase === 'waiting' || phase === 'charging' || phase === 'casting') {
+    phase = 'idle';
+    hideShakeBtn();
+    setHint('Hold <b>Click / Space</b> to Cast', false, true);
+  }
+}
+document.getElementById('cancelCastBtn').addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  cancelCast();
+});
+
+function modalOpen() {
+  return document.getElementById('modalBackdrop').style.display === 'flex' ||
+         document.getElementById('catchModal').style.display === 'flex';
+}
+
+function onHoldStart() {
+  if (modalOpen()) return;
+  ensureAudio();
+  isHolding = true;
+  if (phase === 'idle') {
+    phase = 'charging';
+    castPower = 0; castDir = 1;
+    setHint('', false, false);
+  } else if (phase === 'bite') {
+    startReeling();
+  }
+}
+
+function onHoldEnd() {
+  isHolding = false;
+  if (phase === 'charging') {
+    const waterY = H * 0.58;
+    const orig = getRodOrigin(waterY);
+    const minX = orig.tipX + 60;
+    const maxX = Math.max(minX + 100, W * 0.90);
+    bobber.tx = minX + (maxX - minX) * Math.max(0.12, castPower);
+    bobber.xFrac = bobber.tx / W;
+    bobber.depthFrac = 0.06 + castPower * 0.20;
+    bobber.ty = waterY + (H - waterY) * bobber.depthFrac * 1.65;
+    bobber.ty = Math.min(H - 65, Math.max(waterY + 20, bobber.ty));
+    castProgress = 0;
+    phase = 'casting';
+    playTone(260 + castPower * 220, 0.16, 'sine', 0.09, 480);
+  }
+}
+
+canvas.addEventListener('pointerdown', e => {
+  if (e.button === 2) { cancelCast(); return; }
+  if (phase === 'waiting') { return; } // prevent misclick cancels!
+  onHoldStart();
+});
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+window.addEventListener('pointerup', onHoldEnd);
+window.addEventListener('blur', () => { isHolding = false; });
+document.addEventListener('visibilitychange', () => { if (document.hidden) isHolding = false; });
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'Escape') {
+    if (document.getElementById('modalBackdrop').style.display === 'flex') closeMainModal();
+    else if (document.getElementById('catchModal').style.display === 'flex') closeCatchModal();
+    else cancelCast();
+    return;
+  }
+  if (document.getElementById('catchModal').style.display === 'flex') {
+    if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat && Date.now() - catchModalOpenedAt > 260) {
+      e.preventDefault();
+      closeCatchModal();
+    }
+    return;
+  }
+  if (modalOpen()) return;
+  if (phase === 'waiting' && (e.code === 'Space' || e.code === 'KeyE' || e.code === 'KeyS') && !e.repeat) {
+    e.preventDefault();
+    triggerShake();
+    return;
+  }
+  if (e.code === 'Space' && !e.repeat) {
+    e.preventDefault();
+    onHoldStart();
+  }
+});
+window.addEventListener('keyup', e => {
+  if (e.code === 'Space') { e.preventDefault(); onHoldEnd(); }
+});
+
+// ==================== QUESTS ====================
+function makeQuest() {
+  const pool = state.unlockedZones;
+  const targetZone = pool[Math.floor(Math.random() * pool.length)];
+  const zName = ZONES.find(z => z.id === targetZone)?.name || 'Moosewood Dock';
+  const r = Math.random();
+  const baseReward = Math.round(160 + state.level * 55 + pool.length * 140);
+  if (r < 0.35) {
+    const goal = 3 + Math.floor(Math.random() * 3);
+    return { type: 'zone', zone: targetZone, label: `Catch ${goal} fish at ${zName}`, progress: 0, goal, coins: baseReward, xp: 60 + state.level * 12, relicChance: 0.22 };
+  } else if (r < 0.65) {
+    return { type: 'rare', label: 'Catch 1 Rare or better fish', progress: 0, goal: 1, coins: Math.round(baseReward * 1.25), xp: 90 + state.level * 14, relicChance: 0.32 };
+  } else if (r < 0.85) {
+    return { type: 'mutation', label: 'Catch 1 fish with a Mutation', progress: 0, goal: 1, coins: Math.round(baseReward * 1.4), xp: 110 + state.level * 15, relicChance: 0.38 };
+  }
+  const rodMax = getRod().maxKg;
+  const targetKg = Math.max(2, Math.round(Math.min(rodMax * 0.45, 5 + state.level * 3)));
+  return { type: 'weight', minKg: targetKg, label: `Catch a fish weighing ≥ ${targetKg} kg`, progress: 0, goal: 1, coins: Math.round(baseReward * 1.2), xp: 85 + state.level * 12, relicChance: 0.28 };
+}
+
+function advanceQuest(caught) {
+  const q = state.quest;
+  if (!q || q.progress >= q.goal) return;
+  const rank = ['Common','Uncommon','Rare','Legendary','Mythical','Exotic','Secret'];
+  if (q.type === 'zone' && state.currentZone === q.zone) q.progress++;
+  else if (q.type === 'rare' && rank.indexOf(caught.spec.rarity) >= 2) q.progress++;
+  else if (q.type === 'mutation' && caught.mutation) q.progress++;
+  else if (q.type === 'weight' && caught.kg >= q.minKg) q.progress++;
+  if (q.progress >= q.goal) toast('📜 Angler Quest complete! Click Quest to claim!');
+}
+
+// ==================== FISH, MUTATIONS & BITE ROLLING ====================
+function rollMutation(st, forceExtra = false) {
+  const night = isNightTime();
+  const rain = getWeather().id === 'rain';
+  const aurora = getWeather().id === 'aurora';
+  if (st.ench?.subspaceChance && Math.random() < st.ench.subspaceChance) {
+    return MUTATIONS.find(m => m.name === 'Subspace');
+  }
+  const luckFactor = (1 + st.luck * 0.0022) * st.mutBoost * (forceExtra ? 2.2 : 1);
+  for (const m of [...MUTATIONS].reverse()) {
+    if (m.enchantOnlyBoost) continue;
+    let ch = m.chance * luckFactor;
+    if (m.rainBoost && rain) ch *= m.rainBoost;
+    if (m.nightBoost && night) ch *= m.nightBoost;
+    if (m.dayBoost && !night) ch *= m.dayBoost;
+    if (m.auroraBoost && aurora) ch *= m.auroraBoost;
+    if (Math.random() < Math.min(0.45, ch)) return m;
+  }
+  return null;
+}
+
+function weightTier(kg, maxKg) {
+  const r = kg / maxKg;
+  if (r >= 0.96) return { label: 'GIANT', color: '#fde047' };
+  if (r >= 0.80) return { label: 'BIG', color: '#7dd3fc' };
+  if (r <= 0.14) return { label: 'TINY', color: '#94a3b8' };
+  return null;
+}
+
+function rollFish() {
+  const st = getEffectiveStats();
+  const luckMult = 1 + st.luck / 100;
+
+  let spec = null;
+  if (activeBoss && Math.random() < Math.min(0.55, 0.22 + st.luck * 0.0011 + st.bossBonus)) {
+    const pool = FISH_DB.filter(f => activeBoss.pool.includes(f.id));
+    spec = pool[Math.floor(Math.random() * pool.length)];
+  } else {
+    const entries = Object.entries(RARITIES).map(([k, v]) => {
+      let w = v.weight;
+      if (k !== 'Common') w *= luckMult;
+      if (k === 'Common') w *= Math.max(0.32, 1 - st.luck * 0.0022);
+      return [k, w];
+    });
+    const sum = entries.reduce((a, b) => a + b[1], 0);
+    let r = Math.random() * sum;
+    let chosenRarity = 'Common';
+    for (const [k, w] of entries) { r -= w; if (r <= 0) { chosenRarity = k; break; } }
+
+    let pool = FISH_DB.filter(f => f.rarity === chosenRarity && f.zones.includes(state.currentZone));
+    if (!pool.length) pool = FISH_DB.filter(f => f.rarity === chosenRarity);
+    spec = pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  const rawKg = spec.minKg + Math.random() * (spec.maxKg - spec.minKg);
+  const kg = +(rawKg * st.weightMult).toFixed(spec.maxKg >= 50 ? 1 : 2);
+  const sizeMult = 0.78 + (kg / spec.maxKg) * 0.82;
+  const mutation = rollMutation(st, false);
+  const value = Math.max(5, Math.round(spec.baseVal * sizeMult * (mutation ? mutation.mult : 1)));
+  return { spec, kg, mutation, value };
+}
+
+function rollBiteKind() {
+  const st = getEffectiveStats();
+  const relicBase = (state.currentZone === 'depths' || state.currentZone === 'desolate' ? 0.065 : 0.032) * st.relicMult;
+  if (Math.random() < Math.min(0.28, relicBase * 0.2)) return 'exalted';
+  if (Math.random() < Math.min(0.35, relicBase)) return 'relic';
+  if (Math.random() < 0.045) return 'chest';
+  return 'fish';
+}
+
+function startReeling() {
+  if (biteKind === 'relic') {
+    consumeBait();
+    state.relics = (state.relics || 0) + 1;
+    phase = 'idle';
+    playCatch();
+    toast('🔮 Fished up an Enchant Relic! Visit the Altar!');
+    setHint('Hold <b>Click / Space</b> to Cast', false, true);
+    updateHUD();
+    return;
+  }
+  if (biteKind === 'exalted') {
+    consumeBait();
+    state.exaltedRelics = (state.exaltedRelics || 0) + 1;
+    phase = 'idle';
+    playCatch();
+    toast('🌟 RARE! Fished up an EXALTED RELIC!');
+    setHint('Hold <b>Click / Space</b> to Cast', false, true);
+    updateHUD();
+    return;
+  }
+  if (biteKind === 'chest') {
+    consumeBait();
+    const cash = 120 + Math.round(state.level * 65 + Math.random() * 250);
+    state.coins += cash;
+    const bonusBait = BAITS[1 + Math.floor(Math.random() * (BAITS.length - 1))];
+    const qty = 2 + Math.floor(Math.random() * 4);
+    state.baitBag[bonusBait.id] = (state.baitBag[bonusBait.id] || 0) + qty;
+    let extraMsg = '';
+    if (Math.random() < 0.18) { state.relics = (state.relics || 0) + 1; extraMsg = ' + 1 Relic!'; }
+    phase = 'idle';
+    playCatch();
+    toast(`🧰 Sunken Chest! +C$ ${cash.toLocaleString()}, +${qty}x ${bonusBait.name}${extraMsg}`);
+    setHint('Hold <b>Click / Space</b> to Cast', false, true);
+    updateHUD();
+    return;
+  }
+
+  hookedFish = rollFish();
+  phase = 'reeling';
+  barPos = 0.35; barVel = 0;
+  fishPos = 0.5; fishTarget = Math.random() * 0.8 + 0.1; fishTimer = 0.65;
+  reelProg = 0.28;
+  imperfectTime = 0;
+  piercingTimer = 0.8;
+
+  const st = getEffectiveStats();
+  const isHeavy = hookedFish.kg > st.rod.maxKg && !st.ench?.invincible;
+  document.getElementById('reelOverlay').style.display = 'flex';
+  const label = hookedFish.spec.boss
+    ? `⚠ BOSS: ${hookedFish.spec.name.toUpperCase()}!`
+    : `Reeling ${hookedFish.spec.rarity} fish!`;
+  document.getElementById('reelTitle').textContent = label;
+  const tags = [];
+  if (isHeavy) tags.push('HEAVY!');
+  if (st.ench?.piercing) tags.push('⚔ PIERCING');
+  document.getElementById('reelTags').textContent = tags.join(' • ');
+  playBite(!!hookedFish.spec.boss);
+}
+
+function consumeBait() {
+  const b = getBait();
+  if (b.id !== 'none' && (state.baitBag[b.id] || 0) > 0) {
+    state.baitBag[b.id]--;
+    if (state.baitBag[b.id] <= 0) {
+      state.baitBag[b.id] = 0;
+      state.equippedBait = 'none';
+      toast(`Ran out of ${b.name}!`);
+    }
+  }
+}
+
+function gainXP(amount) {
+  state.xp += amount;
+  while (state.xp >= xpNeeded(state.level)) {
+    state.xp -= xpNeeded(state.level);
+    state.level++;
+    toast(`🎉 Level Up! Now Level ${state.level}!`);
+  }
+}
+
+function finishCatch(success) {
+  document.getElementById('reelOverlay').style.display = 'none';
+  document.getElementById('reelOverlay').classList.remove('slash');
+  phase = 'idle';
+  setHint('Hold <b>Click / Space</b> to Cast', false, true);
+  consumeBait();
+
+  if (!success || !hookedFish) {
+    state.streak = 0;
+    hookedFish = null;
+    playFail();
+    toast('The fish got away!');
+    updateHUD();
+    return;
+  }
+
+  playCatch();
+  const caught = hookedFish;
+  hookedFish = null;
+  const { spec, kg, mutation, value } = caught;
+  const perfect = imperfectTime <= 0.10;
+
+  state.streak++;
+  if (state.streak > state.bestStreak) state.bestStreak = state.streak;
+
+  state.inventory.push({
+    uid: allocUid(),
+    id: spec.id, name: spec.name, rarity: spec.rarity,
+    kg, value, locked: false,
+    mutName: mutation ? mutation.name : null,
+    mutColor: mutation ? mutation.color : null,
+  });
+
+  const isNew = !state.bestiary[spec.id];
+  state.bestiary[spec.id] = (state.bestiary[spec.id] || 0) + 1;
+  const isNewBest = !state.bestWeights[spec.id] || kg > state.bestWeights[spec.id];
+  if (isNewBest) state.bestWeights[spec.id] = kg;
+
+  const st = getEffectiveStats();
+  const gainedXp = Math.round(RARITIES[spec.rarity].xp * st.xpMult * (perfect ? 1.5 : 1));
+  gainXP(gainedXp);
+  advanceQuest(caught);
+  updateHUD();
+  showCatchModal(caught, gainedXp, perfect, isNew, isNewBest);
+}
+
+function showCatchModal(f, gainedXp, perfect, isNew, isNewBest) {
+  const rMeta = RARITIES[f.spec.rarity];
+  const rEl = document.getElementById('catchRarity');
+  rEl.textContent = f.spec.boss ? `👑 ${f.spec.rarity} BOSS` : f.spec.rarity;
+  rEl.style.color = rMeta.color;
+  rEl.style.background = rMeta.bg;
+  rEl.style.border = `1px solid ${rMeta.color}`;
+
+  document.getElementById('perfectTag').style.display = perfect ? 'inline-block' : 'none';
+  document.getElementById('catchName').textContent = f.spec.name;
+  const mutEl = document.getElementById('catchMut');
+  const tier = weightTier(f.kg, f.spec.maxKg);
+  const parts = [];
+  if (tier) parts.push(`<span style="color:${tier.color}">[${tier.label}]</span>`);
+  if (f.mutation) parts.push(`<span style="color:${f.mutation.color}">✦ ${f.mutation.name} (${f.mutation.mult}×)</span>`);
+  mutEl.innerHTML = parts.join(' ');
+
+  document.getElementById('catchWeight').textContent = `${f.kg.toLocaleString()} kg`;
+  document.getElementById('catchValue').textContent = `C$ ${f.value.toLocaleString()}`;
+  const notes = [`+${gainedXp} XP`];
+  if (isNew) notes.push('🆕 NEW BESTIARY!');
+  else if (isNewBest) notes.push('🏆 Personal Best!');
+  document.getElementById('catchExtra').textContent = notes.join('  •  ');
+
+  drawFishPreview(document.getElementById('catchCanvas'), f.spec, f.mutation);
+  catchModalOpenedAt = Date.now();
+  document.getElementById('catchModal').style.display = 'flex';
+}
+function closeCatchModal() { document.getElementById('catchModal').style.display = 'none'; }
+document.getElementById('btnCloseCatch').onclick = closeCatchModal;
+
+function drawFishPreview(cv, spec, mutation) {
+  const c = cv.getContext('2d');
+  const cw = cv.width, ch = cv.height;
+  c.clearRect(0, 0, cw, ch);
+  c.save();
+  c.translate(cw / 2, ch / 2);
+  const scale = cw / 240;
+  c.scale(scale, scale);
+
+  if (mutation) {
+    c.shadowColor = mutation.color;
+    c.shadowBlur = 16;
+  }
+
+  c.fillStyle = spec.fin;
+  if (spec.shape === 'meg' || spec.shape === 'shark') {
+    const s = spec.shape === 'meg' ? 1.15 : 0.96;
+    c.scale(s, s);
+    c.beginPath(); c.moveTo(-46, 0); c.lineTo(-82, -30); c.lineTo(-68, 0); c.lineTo(-78, 22); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(-12, -18); c.lineTo(-2, -46); c.lineTo(18, -16); c.closePath(); c.fill();
+    c.fillStyle = spec.color;
+    c.beginPath(); c.ellipse(0, 0, 56, 24, 0, 0, Math.PI * 2); c.fill();
+    c.shadowBlur = 0;
+    c.fillStyle = 'rgba(255,255,255,0.28)';
+    c.beginPath(); c.ellipse(6, 10, 42, 10, 0, 0, Math.PI); c.fill();
+    c.fillStyle = '#fff';
+    c.beginPath(); c.moveTo(24, 8); c.lineTo(30, 15); c.lineTo(35, 8); c.lineTo(40, 15); c.lineTo(46, 8); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(15,23,42,0.5)'; c.lineWidth = 2;
+    for (let g = 0; g < 3; g++) { c.beginPath(); c.moveTo(-2 + g * 6, -4); c.lineTo(-4 + g * 6, 8); c.stroke(); }
+    c.fillStyle = spec.id === 'anc_meg' ? '#f87171' : spec.id === 'ph_meg' ? '#e879f9' : spec.id === 'poseidon_w' ? '#fef08a' : '#fff';
+    c.beginPath(); c.arc(34, -7, 4.5, 0, Math.PI * 2); c.fill();
+  } else if (spec.shape === 'kraken') {
+    c.strokeStyle = spec.fin; c.lineWidth = 7; c.lineCap = 'round';
+    for (let i = -2; i <= 2; i++) {
+      c.beginPath();
+      c.moveTo(i * 12, 8);
+      c.quadraticCurveTo(i * 24, 28, i * 16 + Math.sin(i) * 9, 46);
+      c.stroke();
+    }
+    c.fillStyle = spec.color;
+    c.beginPath(); c.ellipse(0, -14, 34, 35, 0, 0, Math.PI * 2); c.fill();
+    c.shadowBlur = 0;
+    c.fillStyle = 'rgba(255,255,255,0.2)';
+    c.beginPath(); c.arc(-10, -28, 5, 0, Math.PI * 2); c.arc(10, -24, 3.5, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#fef08a';
+    c.beginPath(); c.arc(-11, -3, 4.8, 0, Math.PI * 2); c.arc(11, -3, 4.8, 0, Math.PI * 2); c.fill();
+  } else if (spec.shape === 'eel') {
+    c.strokeStyle = spec.fin; c.lineWidth = 4;
+    c.beginPath(); c.moveTo(-64, -2); c.lineTo(-42, -26); c.lineTo(-22, -6); c.lineTo(0, -24); c.lineTo(24, -18); c.stroke();
+    c.strokeStyle = spec.color; c.lineWidth = 17; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(-78, 8); c.bezierCurveTo(-40, -32, -8, 34, 28, -12); c.lineTo(60, 0); c.stroke();
+    c.shadowBlur = 0;
+    c.fillStyle = spec.fin;
+    c.beginPath(); c.arc(54, -4, 4.5, 0, Math.PI * 2); c.fill();
+  } else if (spec.shape === 'flat') {
+    c.fillStyle = spec.fin;
+    c.beginPath(); c.moveTo(-30, 0); c.lineTo(-82, -5); c.lineTo(-82, 5); c.closePath(); c.fill();
+    c.fillStyle = spec.color;
+    c.beginPath(); c.moveTo(46, 0); c.quadraticCurveTo(0, -48, -44, 0); c.quadraticCurveTo(0, 48, 46, 0); c.fill();
+    c.shadowBlur = 0;
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(18, -7, 4.2, 0, Math.PI * 2); c.arc(18, 7, 4.2, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#0f172a'; c.beginPath(); c.arc(19.5, -7, 2, 0, Math.PI * 2); c.arc(19.5, 7, 2, 0, Math.PI * 2); c.fill();
+  } else if (spec.shape === 'whale') {
+    c.beginPath(); c.moveTo(-54, 0); c.lineTo(-86, -24); c.lineTo(-76, 0); c.lineTo(-86, 24); c.closePath(); c.fill();
+    c.fillStyle = spec.color;
+    c.beginPath(); c.ellipse(4, 2, 62, 28, 0, 0, Math.PI * 2); c.fill();
+    c.shadowBlur = 0;
+    c.fillStyle = 'rgba(255,255,255,0.22)';
+    c.beginPath(); c.ellipse(8, 13, 46, 12, 0, 0, Math.PI); c.fill();
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(38, -5, 4.5, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#0f172a'; c.beginPath(); c.arc(39.5, -5, 2.2, 0, Math.PI * 2); c.fill();
+  } else {
+    c.beginPath(); c.moveTo(-44, 0); c.lineTo(-76, -24); c.lineTo(-68, 0); c.lineTo(-76, 24); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(-10, -18); c.quadraticCurveTo(10, -42, 26, -16); c.closePath(); c.fill();
+    c.fillStyle = spec.color;
+    c.beginPath();
+    if (spec.shape === 'sword') {
+      c.ellipse(0, 0, 52, 18, 0, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.moveTo(46, -3); c.lineTo(94, 0); c.lineTo(46, 4); c.closePath(); c.fill();
+    } else if (spec.shape === 'round') {
+      c.ellipse(0, 0, 46, 30, 0, 0, Math.PI * 2); c.fill();
+    } else if (spec.shape === 'big') {
+      c.ellipse(0, 0, 62, 32, 0, 0, Math.PI * 2); c.fill();
+    } else {
+      c.ellipse(0, 0, 54, 21, 0, 0, Math.PI * 2); c.fill();
+    }
+    c.shadowBlur = 0;
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(28, -6, 6, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#0f172a'; c.beginPath(); c.arc(30, -6, 3, 0, Math.PI * 2); c.fill();
+  }
+
+  // Mutation sparkle dots
+  if (mutation) {
+    c.fillStyle = mutation.color;
+    [[-36,-32],[42,-28],[58,18],[-20,30],[0,-40]].forEach(([sx, sy]) => {
+      c.beginPath(); c.arc(sx, sy, 2.3, 0, Math.PI * 2); c.fill();
+    });
+  }
+  c.restore();
+}
+
+// ==================== MODALS ====================
+const modalBackdrop = document.getElementById('modalBackdrop');
+const modalTitle = document.getElementById('modalTitle');
+const modalTabs = document.getElementById('modalTabs');
+const modalBody = document.getElementById('modalBody');
+
+function closeMainModal() {
+  modalBackdrop.style.display = 'none';
+  inAltarModal = false;
+}
+document.getElementById('btnCloseModal').onclick = closeMainModal;
+modalBackdrop.addEventListener('click', e => { if (e.target === modalBackdrop) closeMainModal(); });
+
+document.getElementById('btnMusic').onclick = () => {
+  state.musicMuted = !state.musicMuted;
+  ensureAudio();
+  if (musicGain && audioCtx) musicGain.gain.setTargetAtTime(state.musicMuted ? 0 : 0.34, audioCtx.currentTime, 0.08);
+  toast(state.musicMuted ? '🎵 Music muted' : `♪ Playing: ${getZone().track}`);
+  updateHUD();
+};
+document.getElementById('btnMute').onclick = () => {
+  state.sfxMuted = !state.sfxMuted;
+  ensureAudio();
+  if (sfxGain && audioCtx) sfxGain.gain.setTargetAtTime(state.sfxMuted ? 0 : 0.9, audioCtx.currentTime, 0.04);
+  updateHUD();
+};
+
+document.getElementById('btnInv').onclick = () => { ensureAudio(); isHolding = false; openBackpack('bag'); };
+document.getElementById('btnShop').onclick = () => { ensureAudio(); isHolding = false; openShop('rods'); };
+document.getElementById('btnAltar').onclick = () => { ensureAudio(); isHolding = false; openAltar(); };
+document.getElementById('btnQuest').onclick = () => { ensureAudio(); isHolding = false; openQuest(); };
+document.getElementById('btnZones').onclick = () => { ensureAudio(); isHolding = false; openZones(); };
+
+function openBackpack(tab) {
+  inAltarModal = false;
+  modalBackdrop.style.display = 'flex';
+  modalTitle.textContent = 'Backpack & Bestiary';
+  modalTabs.style.display = 'flex';
+  modalTabs.innerHTML = '';
+
+  [['bag', `Fish (${state.inventory.length})`], ['items', 'Totems & Items'], ['best', `Bestiary (${Object.keys(state.bestiary).length}/${FISH_DB.length})`]].forEach(([id, lbl]) => {
+    const b = document.createElement('button');
+    b.className = `tab-btn ${tab === id ? 'active' : ''}`;
+    b.textContent = lbl;
+    b.onclick = () => openBackpack(id);
+    modalTabs.appendChild(b);
+  });
+  modalBody.innerHTML = '';
+
+  if (tab === 'bag') {
+    const unlockedItems = state.inventory.filter(f => !f.locked);
+    const totalUnlocked = unlockedItems.reduce((s, f) => s + f.value, 0);
+    if (state.inventory.length > 0) {
+      const top = document.createElement('div');
+      top.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;';
+      top.innerHTML = `<span style="color:var(--muted);font-size:12.5px;">Sellable value: <b class="coins">C$ ${totalUnlocked.toLocaleString()}</b> (${unlockedItems.length} unlocked • ★ locks fish)</span>`;
+      const sellAll = document.createElement('button');
+      sellAll.className = 'ui-btn gold';
+      sellAll.textContent = `Sell All Unlocked`;
+      sellAll.disabled = unlockedItems.length === 0;
+      sellAll.onclick = () => {
+        if (!unlockedItems.length) return;
+        state.coins += totalUnlocked;
+        state.inventory = state.inventory.filter(f => f.locked);
+        playCatch();
+        toast(`Sold ${unlockedItems.length} fish for C$ ${totalUnlocked.toLocaleString()}!`);
+        updateHUD(); openBackpack('bag');
+      };
+      top.appendChild(sellAll);
+      modalBody.appendChild(top);
+
+      [...state.inventory].reverse().forEach(f => {
+        const spec = FISH_DB.find(x => x.id === f.id);
+        const appCost = Math.max(50, Math.min(450, Math.round(f.value * 0.35)));
+        const row = document.createElement('div');
+        row.className = 'item-row';
+        const rc = RARITIES[f.rarity].color;
+
+        const info = document.createElement('div');
+        info.className = 'item-info';
+        info.innerHTML = `
+          <div class="item-title">
+            <span style="color:${rc}">${f.name}</span>
+            ${f.mutName ? `<span style="font-size:11px;color:${f.mutColor}">[${f.mutName}]</span>` : ''}
+          </div>
+          <div class="item-sub">${f.rarity} • ${f.kg.toLocaleString()} kg</div>`;
+
+        const acts = document.createElement('div');
+        acts.className = 'item-actions';
+
+        const lockBtn = document.createElement('button');
+        lockBtn.className = `lock-btn ${f.locked ? 'locked' : ''}`;
+        lockBtn.title = f.locked ? 'Unlock' : 'Lock (protects from Sell All)';
+        lockBtn.textContent = f.locked ? '★' : '☆';
+        lockBtn.onclick = () => { f.locked = !f.locked; updateHUD(); openBackpack('bag'); };
+
+        const appBtn = document.createElement('button');
+        appBtn.className = 'ui-btn';
+        appBtn.textContent = `Appraise C$ ${appCost}`;
+        appBtn.onclick = () => {
+          if (!spec) return;
+          if (state.coins < appCost) { toast('Not enough C$ to appraise!'); return; }
+          state.coins -= appCost;
+          const st = getEffectiveStats();
+          const newKg = +((spec.minKg + Math.random() * (spec.maxKg - spec.minKg)) * (0.95 + Math.random() * 0.25) * st.weightMult).toFixed(spec.maxKg >= 50 ? 1 : 2);
+          const newMut = rollMutation(st, true);
+          const newSizeMult = 0.78 + (newKg / spec.maxKg) * 0.82;
+          f.kg = newKg;
+          f.mutName = newMut ? newMut.name : null;
+          f.mutColor = newMut ? newMut.color : null;
+          f.value = Math.max(5, Math.round(spec.baseVal * newSizeMult * (newMut ? newMut.mult : 1)));
+          if (!state.bestWeights[spec.id] || f.kg > state.bestWeights[spec.id]) state.bestWeights[spec.id] = f.kg;
+          playTone(680, 0.14, 'triangle', 0.1, 1020);
+          toast(`Appraised: ${f.kg} kg${f.mutName ? ` [${f.mutName}]` : ''} — C$ ${f.value.toLocaleString()}!`);
+          updateHUD(); openBackpack('bag');
+        };
+
+        const sellBtn = document.createElement('button');
+        sellBtn.className = 'ui-btn gold';
+        sellBtn.textContent = `Sell C$ ${f.value.toLocaleString()}`;
+        sellBtn.onclick = () => {
+          if (f.locked) { toast('Unlock ★ first to sell this fish!'); return; }
+          state.coins += f.value;
+          state.inventory = state.inventory.filter(x => x.uid !== f.uid);
+          playTone(600, 0.08, 'sine', 0.08);
+          updateHUD(); openBackpack('bag');
+        };
+
+        acts.append(lockBtn, appBtn, sellBtn);
+        row.append(info, acts);
+        modalBody.appendChild(row);
+      });
+    } else {
+      modalBody.innerHTML = '<div style="text-align:center;color:var(--muted);padding:32px;">Your backpack is empty. Go cast your line!</div>';
+    }
+  } else if (tab === 'items') {
+    const relicRow = document.createElement('div');
+    relicRow.className = 'item-row';
+    relicRow.innerHTML = `
+      <div class="item-info">
+        <div class="item-title" style="color:#5eead4;">🔮 Enchant Relics: ${state.relics || 0} &nbsp;|&nbsp; 🌟 Exalted: ${state.exaltedRelics || 0}</div>
+        <div class="item-sub">Used at Keeper's Altar to enchant your equipped rod.</div>
+      </div>`;
+    const goAltar = document.createElement('button');
+    goAltar.className = 'ui-btn altar'; goAltar.textContent = 'Open Altar';
+    goAltar.onclick = openAltar;
+    relicRow.appendChild(goAltar);
+    modalBody.appendChild(relicRow);
+
+    TOTEMS.forEach(t => {
+      const cnt = state.totems[t.id] || 0;
+      const row = document.createElement('div');
+      row.className = 'item-row';
+      row.innerHTML = `<div class="item-info"><div class="item-title">${t.icon} ${t.name} <span style="color:var(--muted);font-size:12px;">×${cnt}</span></div><div class="item-sub">${t.desc}</div></div>`;
+      const useBtn = document.createElement('button');
+      useBtn.className = 'ui-btn primary';
+      useBtn.textContent = 'Use';
+      useBtn.disabled = cnt <= 0;
+      useBtn.onclick = () => { useTotem(t.id); openBackpack('items'); };
+      row.appendChild(useBtn);
+      modalBody.appendChild(row);
+    });
+  } else {
+    const grid = document.createElement('div');
+    grid.className = 'bestiary-grid';
+    FISH_DB.forEach(s => {
+      const cnt = state.bestiary[s.id] || 0;
+      const card = document.createElement('div');
+      card.className = `bestiary-card ${cnt ? '' : 'undiscovered'}`;
+      const best = state.bestWeights[s.id];
+      card.innerHTML = `
+        <div style="font-size:10px;font-weight:800;color:${RARITIES[s.rarity].color};text-transform:uppercase;">${s.boss ? '👑 ' : ''}${s.rarity}</div>
+        <canvas class="mini-fish-cv" width="96" height="48"></canvas>
+        <div style="font-weight:700;font-size:12.5px;margin:2px 0;">${cnt ? s.name : '???'}</div>
+        <div style="font-size:10.5px;color:var(--muted);">${cnt ? `Caught: ${cnt}${best ? ` • PB ${best}kg` : ''}` : 'Undiscovered'}</div>
+      `;
+      grid.appendChild(card);
+      if (cnt) drawFishPreview(card.querySelector('canvas'), s, null);
+    });
+    modalBody.appendChild(grid);
+  }
+}
+
+function useTotem(id) {
+  if ((state.totems[id] || 0) <= 0) return;
+  state.totems[id]--;
+  if (id === 'sundial') {
+    timeOfDay = isNightTime() ? 0.28 : 0.72;
+    toast(`🌗 Sundial Totem activated! It is now ${isNightTime() ? 'Night' : 'Day'}!`);
+  } else if (id === 'tempest') {
+    weatherIdx = 1; weatherTimer = 0; weatherDuration = 60;
+    toast('🌧 Tempest Totem summoned Rainy weather (60s)!');
+  } else if (id === 'smokescreen') {
+    weatherIdx = 2; weatherTimer = 0; weatherDuration = 60;
+    toast('🌫 Smokescreen Totem summoned Foggy weather (60s)!');
+  } else if (id === 'aurora') {
+    weatherIdx = 3; weatherTimer = 0; weatherDuration = 75;
+    toast('✨ Aurora Totem lit the skies! (+55 Luck, 75s)');
+  } else if (id === 'bosscall') {
+    const pool = state.currentZone === 'atlantis' ? BOSS_HUNTS : BOSS_HUNTS.slice(0, 5);
+    activeBoss = pool[Math.floor(Math.random() * pool.length)];
+    bossTimer = activeBoss.duration;
+    toast(`🔱 Summoned ${activeBoss.label}`);
+    playTone(110, 0.5, 'sawtooth', 0.12, 72);
+  }
+  playCatch();
+  updateHUD();
+}
+
+function openShop(tab) {
+  inAltarModal = false;
+  modalBackdrop.style.display = 'flex';
+  modalTitle.textContent = 'Tackle Shop & Shipwright';
+  modalTabs.style.display = 'flex';
+  modalTabs.innerHTML = '';
+
+  [['rods', `Rods (${RODS.length})`], ['bait', 'Bait & Crates'], ['totems', 'Totems'], ['boats', 'Boats']].forEach(([id, lbl]) => {
+    const b = document.createElement('button');
+    b.className = `tab-btn ${tab === id ? 'active' : ''}`;
+    b.textContent = lbl;
+    b.onclick = () => openShop(id);
+    modalTabs.appendChild(b);
+  });
+  modalBody.innerHTML = '';
+
+  if (tab === 'rods') {
+    RODS.forEach(r => {
+      const owned = state.ownedRods.includes(r.id);
+      const eq = state.equippedRod === r.id;
+      const ench = getRodEnchant(r.id);
+      const row = document.createElement('div');
+      row.className = 'item-row';
+      row.innerHTML = `
+        <div class="item-info">
+          <div class="item-title">
+            <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${r.color};"></span>
+            ${ench ? `<span style="color:${ench.color}">[${ench.name}]</span>` : ''}
+            ${r.name} ${eq ? '<span style="font-size:11px;color:#4ade80;">(Equipped)</span>' : ''}
+            ${r.steadyPassive ? '<span class="pill ctrl">2× Shake</span>' : ''}
+          </div>
+          <div class="stat-pills">
+            <span class="pill luck">🍀 Luck +${r.luck}</span>
+            <span class="pill lure">⚡ Lure ${r.lure}×</span>
+            <span class="pill ctrl">🎯 Ctrl ${(r.control*100).toFixed(0)}%</span>
+            <span class="pill res">🛡 Resil ${(r.resil*100).toFixed(0)}%</span>
+            <span class="pill">⚖ Max ${r.maxKg.toLocaleString()} kg</span>
+          </div>
+        </div>`;
+      const btn = document.createElement('button');
+      btn.className = `ui-btn ${owned ? (eq ? '' : 'primary') : 'gold'}`;
+      btn.textContent = owned ? (eq ? 'Equipped' : 'Equip') : `Buy C$ ${r.price.toLocaleString()}`;
+      btn.onclick = () => {
+        if (owned) { state.equippedRod = r.id; toast(`Equipped ${r.name}`); }
+        else if (state.coins >= r.price) {
+          state.coins -= r.price; state.ownedRods.push(r.id); state.equippedRod = r.id;
+          playCatch(); toast(`Bought & equipped ${r.name}!`);
+        } else toast('Not enough C$!');
+        updateHUD(); openShop('rods');
+      };
+      row.appendChild(btn);
+      modalBody.appendChild(row);
+    });
+  } else if (tab === 'bait') {
+    const crateRow = document.createElement('div');
+    crateRow.className = 'item-row';
+    crateRow.innerHTML = `
+      <div class="item-info">
+        <div class="item-title">📦 Bait Crate</div>
+        <div class="item-sub">Opens immediately for 4–8 random baits (chance for Squid &amp; Truffle Worms!).</div>
+      </div>`;
+    const crateBtn = document.createElement('button');
+    crateBtn.className = 'ui-btn gold'; crateBtn.textContent = 'Buy Crate (C$ 120)';
+    crateBtn.onclick = () => {
+      if (state.coins < 120) { toast('Not enough C$!'); return; }
+      state.coins -= 120;
+      const rolls = [
+        { id:'worm', w:40 }, { id:'minnow', w:30 }, { id:'squid', w:20 }, { id:'truffle', w:10 }
+      ];
+      const count = 4 + Math.floor(Math.random() * 5);
+      const got = {};
+      for (let i = 0; i < count; i++) {
+        let pick = Math.random() * 100, chosen = 'worm';
+        for (const it of rolls) { pick -= it.w; if (pick <= 0) { chosen = it.id; break; } }
+        state.baitBag[chosen] = (state.baitBag[chosen] || 0) + 1;
+        got[chosen] = (got[chosen] || 0) + 1;
+      }
+      playCatch();
+      const summary = Object.entries(got).map(([k, v]) => `${v}× ${BAITS.find(b=>b.id===k).name}`).join(', ');
+      toast(`📦 Crate: ${summary}`);
+      updateHUD(); openShop('bait');
+    };
+    crateRow.appendChild(crateBtn);
+    modalBody.appendChild(crateRow);
+
+    BAITS.filter(b => b.id !== 'none').forEach(b => {
+      const cnt = state.baitBag[b.id] || 0;
+      const eq = state.equippedBait === b.id;
+      const row = document.createElement('div');
+      row.className = 'item-row';
+      row.innerHTML = `<div class="item-info"><div class="item-title">${b.name} <span style="font-size:12px;color:var(--muted);">×${cnt}</span> ${eq ? '<span style="font-size:11px;color:#4ade80;">(Equipped)</span>' : ''}</div><div class="item-sub">${b.desc}</div></div>`;
+      const acts = document.createElement('div'); acts.className = 'item-actions';
+      if (cnt > 0 && !eq) {
+        const eqBtn = document.createElement('button');
+        eqBtn.className = 'ui-btn primary'; eqBtn.textContent = 'Equip';
+        eqBtn.onclick = () => { state.equippedBait = b.id; updateHUD(); openShop('bait'); };
+        acts.appendChild(eqBtn);
+      }
+      const buyBtn = document.createElement('button');
+      buyBtn.className = 'ui-btn gold'; buyBtn.textContent = `Buy 5× (C$ ${b.price})`;
+      buyBtn.onclick = () => {
+        if (state.coins >= b.price) {
+          state.coins -= b.price;
+          state.baitBag[b.id] = (state.baitBag[b.id] || 0) + 5;
+          state.equippedBait = b.id;
+          playTone(620, 0.09, 'sine', 0.09);
+          toast(`Bought 5× ${b.name}!`);
+        } else toast('Not enough C$!');
+        updateHUD(); openShop('bait');
+      };
+      acts.appendChild(buyBtn);
+      row.appendChild(acts);
+      modalBody.appendChild(row);
+    });
+  } else if (tab === 'totems') {
+    TOTEMS.forEach(t => {
+      const cnt = state.totems[t.id] || 0;
+      const row = document.createElement('div');
+      row.className = 'item-row';
+      row.innerHTML = `<div class="item-info"><div class="item-title">${t.icon} ${t.name} <span style="color:var(--muted);font-size:12px;">×${cnt}</span></div><div class="item-sub">${t.desc}</div></div>`;
+      const acts = document.createElement('div'); acts.className = 'item-actions';
+      if (cnt > 0) {
+        const uBtn = document.createElement('button');
+        uBtn.className = 'ui-btn primary'; uBtn.textContent = 'Use Now';
+        uBtn.onclick = () => { useTotem(t.id); openShop('totems'); };
+        acts.appendChild(uBtn);
+      }
+      const buyBtn = document.createElement('button');
+      buyBtn.className = 'ui-btn gold'; buyBtn.textContent = `Buy C$ ${t.price.toLocaleString()}`;
+      buyBtn.onclick = () => {
+        if (state.coins >= t.price) {
+          state.coins -= t.price;
+          state.totems[t.id] = (state.totems[t.id] || 0) + 1;
+          playTone(660, 0.1, 'sine', 0.09);
+          toast(`Bought ${t.name}!`);
+        } else toast('Not enough C$!');
+        updateHUD(); openShop('totems');
+      };
+      acts.appendChild(buyBtn);
+      row.appendChild(acts);
+      modalBody.appendChild(row);
+    });
+  } else {
+    BOATS.forEach(bt => {
+      const owned = state.ownedBoats.includes(bt.id);
+      const eq = state.equippedBoat === bt.id;
+      const row = document.createElement('div');
+      row.className = 'item-row';
+      row.innerHTML = `
+        <div class="item-info">
+          <div class="item-title">${bt.name} ${eq ? '<span style="font-size:11px;color:#4ade80;">(Active)</span>' : ''}</div>
+          <div class="item-sub">${bt.desc}</div>
+        </div>`;
+      const btn = document.createElement('button');
+      btn.className = `ui-btn ${owned ? (eq ? '' : 'primary') : 'gold'}`;
+      btn.textContent = owned ? (eq ? 'Active' : 'Spawn') : `Buy C$ ${bt.price.toLocaleString()}`;
+      btn.onclick = () => {
+        if (owned) { state.equippedBoat = bt.id; toast(`Spawned ${bt.name}!`); }
+        else if (state.coins >= bt.price) {
+          state.coins -= bt.price; state.ownedBoats.push(bt.id); state.equippedBoat = bt.id;
+          playCatch(); toast(`Bought & spawned ${bt.name}!`);
+        } else toast('Not enough C$!');
+        updateHUD(); openShop('boats');
+      };
+      row.appendChild(btn);
+      modalBody.appendChild(row);
+    });
+  }
+}
+
+function openAltar() {
+  inAltarModal = true;
+  modalBackdrop.style.display = 'flex';
+  modalTitle.textContent = "🔮 Keeper's Altar — Enchanting";
+  modalTabs.style.display = 'none';
+  modalBody.innerHTML = '';
+
+  const rod = getRod();
+  const ench = getRodEnchant(rod.id);
+  const box = document.createElement('div');
+  box.className = 'altar-box';
+  box.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+      <div>
+        <div style="font-size:11px;color:#99f6e4;text-transform:uppercase;letter-spacing:0.8px;">Equipped Rod</div>
+        <div style="font-size:18px;font-weight:800;">${rod.name}</div>
+        <div style="font-size:12.5px;color:${ench ? ench.color : 'var(--muted)'};">${ench ? `Current Enchant: ${ench.name} — ${ench.desc}` : 'No enchantment yet'}</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:13px;font-weight:700;color:#5eead4;">🔮 Relics: ${state.relics || 0}</div>
+        <div style="font-size:13px;font-weight:700;color:#e879f9;">🌟 Exalted: ${state.exaltedRelics || 0}</div>
+      </div>
+    </div>
+    <div style="font-size:11.5px;color:var(--muted);">Tip: Enchanting plays the peaceful Altar waltz. Find Relics fishing (boosted in Desolate Deep & The Depths) or buy one from Merlin below!</div>
+  `;
+
+  const btns = document.createElement('div');
+  btns.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
+
+  const rollReg = document.createElement('button');
+  rollReg.className = 'ui-btn altar';
+  rollReg.textContent = '🔮 Enchant (1 Relic)';
+  rollReg.onclick = () => {
+    if ((state.relics || 0) <= 0) { toast('Need an Enchant Relic!'); return; }
+    state.relics--;
+    const keys = Object.entries(ENCHANTS).filter(([,v]) => v.tier === 'regular').map(([k]) => k);
+    const chosen = keys[Math.floor(Math.random() * keys.length)];
+    state.rodEnchants[rod.id] = chosen;
+    playCatch();
+    toast(`✨ Enchanted ${rod.name} with ${ENCHANTS[chosen].name}!`);
+    updateHUD(); openAltar();
+  };
+
+  const rollEx = document.createElement('button');
+  rollEx.className = 'ui-btn primary';
+  rollEx.style.borderColor = '#e879f9';
+  rollEx.textContent = '🌟 Exalted Enchant (1 Exalted)';
+  rollEx.onclick = () => {
+    if ((state.exaltedRelics || 0) <= 0) { toast('Need an Exalted Relic!'); return; }
+    state.exaltedRelics--;
+    const keys = Object.entries(ENCHANTS).filter(([,v]) => v.tier === 'exalted').map(([k]) => k);
+    const chosen = keys[Math.floor(Math.random() * keys.length)];
+    state.rodEnchants[rod.id] = chosen;
+    playCatch();
+    toast(`🌟 EXALTED! ${rod.name} got ${ENCHANTS[chosen].name}!`);
+    updateHUD(); openAltar();
+  };
+
+  const buyRelic = document.createElement('button');
+  buyRelic.className = 'ui-btn gold';
+  buyRelic.textContent = "Merlin: Buy Relic (C$ 11,000)";
+  buyRelic.onclick = () => {
+    if (state.coins < 11000) { toast('Not enough C$ (need 11,000)!'); return; }
+    state.coins -= 11000;
+    state.relics = (state.relics || 0) + 1;
+    playTone(720, 0.14, 'sine', 0.1);
+    toast('Bought 1 Enchant Relic from Merlin!');
+    updateHUD(); openAltar();
+  };
+
+  btns.append(rollReg, rollEx, buyRelic);
+  box.appendChild(btns);
+  modalBody.appendChild(box);
+
+  const listTitle = document.createElement('div');
+  listTitle.style.cssText = 'font-size:12px;font-weight:700;color:var(--muted);margin-top:6px;text-transform:uppercase;letter-spacing:0.6px;';
+  listTitle.textContent = 'All Possible Enchantments';
+  modalBody.appendChild(listTitle);
+
+  Object.values(ENCHANTS).forEach(e => {
+    const r = document.createElement('div');
+    r.className = 'item-row';
+    r.innerHTML = `<div class="item-info"><div class="item-title" style="color:${e.color}">${e.name} <span class="pill">${e.tier === 'exalted' ? 'Exalted' : 'Regular'}</span></div><div class="item-sub">${e.desc}</div></div>`;
+    modalBody.appendChild(r);
+  });
+}
+
+function openQuest() {
+  inAltarModal = false;
+  modalBackdrop.style.display = 'flex';
+  modalTitle.textContent = '📜 Angler Quest';
+  modalTabs.style.display = 'none';
+  modalBody.innerHTML = '';
+
+  const q = state.quest || (state.quest = makeQuest());
+  const ready = q.progress >= q.goal;
+  const pct = Math.min(100, (q.progress / q.goal) * 100);
+
+  const box = document.createElement('div');
+  box.className = 'quest-box';
+  box.innerHTML = `
+    <div style="font-size:16px;font-weight:800;">${q.label}</div>
+    <div style="font-size:13px;color:var(--muted);">Progress: <b style="color:#fff;">${Math.min(q.progress, q.goal)} / ${q.goal}</b></div>
+    <div class="xp-bar" style="height:9px;"><div class="xp-fill" style="width:${pct}%;background:${ready ? '#4ade80' : '#38bdf8'};"></div></div>
+    <div style="font-size:12.5px;color:#cbd5e1;">Rewards: <b class="coins">C$ ${q.coins.toLocaleString()}</b> • <b>+${q.xp} XP</b> • ${Math.round(q.relicChance*100)}% Relic chance</div>
+    <div style="font-size:11.5px;color:var(--muted);">Best Catch Streak: 🔥 ${state.bestStreak || 0}</div>
+  `;
+  const acts = document.createElement('div'); acts.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
+  if (ready) {
+    const claim = document.createElement('button');
+    claim.className = 'ui-btn gold'; claim.textContent = '🎁 Claim Rewards!';
+    claim.onclick = () => {
+      state.coins += q.coins;
+      gainXP(q.xp);
+      let extra = '';
+      if (Math.random() < q.relicChance) { state.relics = (state.relics || 0) + 1; extra = ' + 1 Enchant Relic!'; }
+      state.quest = makeQuest();
+      playCatch();
+      toast(`Quest Reward: +C$ ${q.coins.toLocaleString()}, +${q.xp} XP${extra}`);
+      updateHUD(); openQuest();
+    };
+    acts.appendChild(claim);
+  } else {
+    const skip = document.createElement('button');
+    skip.className = 'ui-btn danger'; skip.textContent = 'Reroll Quest (C$ 100)';
+    skip.onclick = () => {
+      if (state.coins < 100) { toast('Need C$ 100 to reroll!'); return; }
+      state.coins -= 100;
+      state.quest = makeQuest();
+      updateHUD(); openQuest();
+    };
+    acts.appendChild(skip);
+  }
+  box.appendChild(acts);
+  modalBody.appendChild(box);
+}
+
+function openZones() {
+  inAltarModal = false;
+  modalBackdrop.style.display = 'flex';
+  modalTitle.textContent = `Fishing Zones (${ZONES.length})`;
+  modalTabs.style.display = 'none';
+  modalBody.innerHTML = '';
+  ZONES.forEach(z => {
+    const unlocked = state.unlockedZones.includes(z.id);
+    const active = state.currentZone === z.id;
+    const count = FISH_DB.filter(f => f.zones.includes(z.id)).length;
+    const row = document.createElement('div');
+    row.className = 'item-row';
+    row.innerHTML = `
+      <div class="item-info">
+        <div class="item-title" style="color:${z.accent}">${z.name} ${active ? '<span style="font-size:11px;color:#4ade80;">(Here)</span>' : ''}</div>
+        <div class="item-sub">${count} species • Theme: ♪ ${z.track} • ${unlocked ? 'Unlocked' : `C$ ${z.cost.toLocaleString()}`}</div>
+      </div>`;
+    const btn = document.createElement('button');
+    btn.className = `ui-btn ${unlocked ? (active ? '' : 'primary') : 'gold'}`;
+    btn.textContent = unlocked ? (active ? 'Current' : 'Travel') : `Unlock C$ ${z.cost.toLocaleString()}`;
+    btn.onclick = () => {
+      const travel = () => {
+        state.currentZone = z.id;
+        ripples = [];
+        phase = 'idle';
+        hideShakeBtn();
+        setHint('Hold <b>Click / Space</b> to Cast', false, true);
+        toast(`Traveled to ${z.name} — ♪ ${z.track}`);
+        closeMainModal();
+        updateHUD();
+      };
+      if (unlocked) travel();
+      else if (state.coins >= z.cost) {
+        state.coins -= z.cost; state.unlockedZones.push(z.id);
+        playCatch(); travel();
+      } else toast('Not enough C$!');
+    };
+    row.appendChild(btn);
+    modalBody.appendChild(row);
+  });
+}
+
+// ==================== MAIN LOOP ====================
+let lastT = performance.now();
+let lastHudSec = 0;
+
+function loop(now) {
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastT) / 1000));
+  lastT = now;
+
+  // Smooth rain ambient audio volume
+  if (rainGain && audioCtx) {
+    const targetRain = getWeather().id === 'rain' ? 0.14 : 0;
+    rainGain.gain.setTargetAtTime(targetRain, audioCtx.currentTime, 0.4);
+  }
+
+  // Day/Night & Weather
+  timeOfDay = (timeOfDay + dt * 0.0038) % 1;
+  weatherTimer += dt;
+  if (weatherTimer >= weatherDuration) {
+    weatherTimer = 0;
+    weatherDuration = 50;
+    weatherIdx = (weatherIdx + 1) % WEATHERS.length;
+    updateHUD();
+  }
+
+  // Boss Hunts
+  if (activeBoss) {
+    bossTimer -= dt;
+    if (bossTimer <= 0) {
+      toast(`${activeBoss.label.replace('!', '')} has ended.`);
+      activeBoss = null;
+      bossNextCheck = 34 + Math.random() * 28;
+      updateHUD();
+    } else if (Math.ceil(bossTimer) !== lastHudSec) {
+      lastHudSec = Math.ceil(bossTimer);
+      document.getElementById('bossBadge').textContent = `${activeBoss.label} ${Math.max(0, lastHudSec)}s`;
+    }
+  } else {
+    bossNextCheck -= dt;
+    if (bossNextCheck <= 0) {
+      activeBoss = BOSS_HUNTS[Math.floor(Math.random() * BOSS_HUNTS.length)];
+      bossTimer = activeBoss.duration;
+      lastHudSec = Math.ceil(bossTimer);
+      toast(activeBoss.label);
+      playTone(110, 0.5, 'sawtooth', 0.11, 70);
+      updateHUD();
+    }
+  }
+
+  // Ambient jumping fish
+  nextJumpTimer -= dt;
+  if (nextJumpTimer <= 0) {
+    jumperFish = { x: W * (0.42 + Math.random() * 0.48), t: 0, dir: Math.random() < 0.5 ? 1 : -1 };
+    nextJumpTimer = 7 + Math.random() * 10;
+  }
+  if (jumperFish) {
+    jumperFish.t += dt;
+    if (jumperFish.t > 0.95) jumperFish = null;
+  }
+
+  const waterY = H * 0.58;
+  const orig = getRodOrigin(waterY);
+
+  // Keep bobber valid if screen resized
+  if (phase === 'waiting' || phase === 'bite' || phase === 'reeling') {
+    bobber.tx = Math.max(orig.tipX + 40, Math.min(W - 24, bobber.xFrac * W));
+    bobber.ty = Math.min(H - 55, Math.max(waterY + 20, waterY + (H - waterY) * bobber.depthFrac * 1.65));
+    bobber.x = bobber.tx;
+  }
+
+  if (phase === 'charging') {
+    castPower += castDir * dt * 1.15;
+    if (castPower >= 1) { castPower = 1; castDir = -1; }
+    if (castPower <= 0) { castPower = 0; castDir = 1; }
+  } else if (phase === 'casting') {
+    castProgress += dt * 2.25;
+    const cp = Math.min(1, castProgress);
+    bobber.x = orig.tipX + (bobber.tx - orig.tipX) * cp;
+    bobber.y = orig.tipY + (bobber.ty - orig.tipY) * cp - Math.sin(cp * Math.PI) * 135;
+    if (castProgress >= 1) {
+      phase = 'waiting';
+      const st = getEffectiveStats();
+      waitTimer = Math.max(0.35, (3.2 + Math.random() * 3.8) / st.lure);
+      ripples.push({ x: bobber.tx, y: bobber.ty, r: 4, a: 0.9 });
+      playSplash();
+      if (waitTimer > 0.65) {
+        placeShakeBtn();
+        setHint('Tap <b>SHAKE</b> (or <b>Space</b>) to lure faster!', true, true);
+      } else {
+        setHint('Instant lure! Hook ready...', true, true);
+      }
+    }
+  } else if (phase === 'waiting') {
+    bobber.phase += dt * 3;
+    bobber.y = bobber.ty + Math.sin(bobber.phase) * 3;
+    waitTimer -= dt;
+    if (Math.random() < dt * 0.9) ripples.push({ x: bobber.x, y: bobber.y, r: 3, a: 0.5 });
+    if (waitTimer <= 0) {
+      hideShakeBtn();
+      biteKind = rollBiteKind();
+      phase = 'bite';
+      biteTimer = 2.7;
+      playBite(biteKind !== 'fish');
+      ripples.push({ x: bobber.x, y: bobber.y, r: 6, a: 1 });
+      const msg = biteKind === 'relic' ? '🔮 <b>RELIC!</b> Click / Space!'
+        : biteKind === 'exalted' ? '🌟 <b>EXALTED RELIC!</b> Click / Space!'
+        : biteKind === 'chest' ? '🧰 <b>CHEST!</b> Click / Space!'
+        : '<b>HOOK IT!</b> Click / Space!';
+      setHint(msg, false, true);
+    }
+  } else if (phase === 'bite') {
+    bobber.phase += dt * 20;
+    bobber.y = bobber.ty + 6 + Math.sin(bobber.phase) * 4;
+    biteTimer -= dt;
+    if (biteTimer <= 0) {
+      phase = 'idle';
+      state.streak = 0;
+      toast('Missed the bite!');
+      setHint('Hold <b>Click / Space</b> to Cast', false, true);
+      updateHUD();
+    }
+  } else if (phase === 'reeling') {
+    const st = getEffectiveStats();
+    let diff = RARITIES[hookedFish.spec.rarity].diff;
+    if (hookedFish.kg > st.rod.maxKg && !st.ench?.invincible) {
+      diff *= Math.min(1.42, 1 + Math.log10(hookedFish.kg / st.rod.maxKg) * 0.34);
+    }
+    const barW = st.control;
+    barVel += (isHolding ? 2.15 : -2.15) * dt;
+    barVel *= Math.pow(0.88, dt * 60);
+    barPos = Math.max(0, Math.min(1 - barW, barPos + barVel * dt));
+
+    fishTimer -= dt;
+    if (fishTimer <= 0) {
+      fishTarget = Math.random() * 0.88 + 0.06;
+      fishTimer = Math.max(0.32, (1.28 / diff) * (1 + st.resil * 0.65)) + Math.random() * 0.55;
+    }
+    const fSpeed = 0.56 * diff * (1 - st.resil * 0.52);
+    fishPos += Math.sign(fishTarget - fishPos) * Math.min(Math.abs(fishTarget - fishPos), fSpeed * dt);
+
+    const inside = fishPos >= barPos - 0.018 && fishPos <= barPos + barW + 0.018;
+    if (!inside) imperfectTime += dt;
+    const gainRate = 0.34 * (1 + st.prog);
+    const drainRate = 0.21 * (hookedFish.spec.boss ? 1.1 : 1.0);
+    reelProg = Math.max(0, Math.min(1, reelProg + (inside ? gainRate : -drainRate) * dt));
+
+    // Exalted Piercing passive auto-slash!
+    if (st.ench?.piercing) {
+      piercingTimer -= dt;
+      if (piercingTimer <= 0) {
+        piercingTimer = 0.8;
+        if (Math.random() < 0.38) {
+          reelProg = Math.min(1, reelProg + 0.065);
+          playSlash();
+          const ov = document.getElementById('reelOverlay');
+          ov.classList.add('slash');
+          setTimeout(() => ov.classList.remove('slash'), 140);
+        }
+      }
+    }
+
+    document.getElementById('reelBar').style.left = `${barPos * 100}%`;
+    document.getElementById('reelBar').style.width = `${barW * 100}%`;
+    document.getElementById('reelFish').style.left = `${fishPos * 100}%`;
+    document.getElementById('reelProgress').style.width = `${reelProg * 100}%`;
+    document.getElementById('reelPct').textContent = `${Math.round(reelProg * 100)}%`;
+
+    if (reelProg >= 1) finishCatch(true);
+    else if (reelProg <= 0) finishCatch(false);
+  }
+
+  // Update rain/snow/particles with dt
+  rainDrops.forEach(d => {
+    d.y += d.v * dt;
+    d.x -= 0.06 * dt;
+    if (d.y > 1.05) { d.y = -0.05; d.x = Math.random() * 1.1; }
+    if (d.x < -0.05) d.x = 1.05;
+  });
+  ambientParticles.forEach(p => {
+    p.y += (state.currentZone === 'snowcap' ? p.v : -p.v * 0.7) * dt;
+    if (p.y > 1.05) p.y = -0.04;
+    if (p.y < -0.04) p.y = 1.04;
+  });
+
+  ripples.forEach(rp => { rp.r += dt * 36; rp.a -= dt * 0.65; });
+  ripples = ripples.filter(rp => rp.a > 0);
+
+  drawScene(now / 1000, waterY, orig);
+  requestAnimationFrame(loop);
+}
+
+// ==================== RENDERING ====================
+function drawZoneScenery(t, waterY, isNight) {
+  const zid = state.currentZone;
+  ctx.save();
+  ctx.fillStyle = isNight ? 'rgba(15,23,42,0.78)' : 'rgba(30,58,95,0.26)';
+  ctx.beginPath();
+  ctx.moveTo(0, waterY);
+  ctx.lineTo(W * 0.16, waterY - 82); ctx.lineTo(W * 0.34, waterY - 24);
+  ctx.lineTo(W * 0.56, waterY - 108); ctx.lineTo(W * 0.76, waterY - 38);
+  ctx.lineTo(W, waterY - 72); ctx.lineTo(W, waterY); ctx.closePath(); ctx.fill();
+
+  if (zid === 'moosewood') {
+    // Cozy pines & small lighthouse
+    ctx.fillStyle = isNight ? '#0f172a' : '#14532d';
+    [0.08, 0.13, 0.19, 0.66, 0.72].forEach((fx, i) => {
+      const px = W * fx, h = 34 + (i % 2) * 14;
+      ctx.beginPath(); ctx.moveTo(px, waterY - h); ctx.lineTo(px - 14, waterY); ctx.lineTo(px + 14, waterY); ctx.closePath(); ctx.fill();
+    });
+    const lx = W * 0.57;
+    ctx.fillStyle = isNight ? '#334155' : '#e2e8f0';
+    ctx.fillRect(lx - 7, waterY - 46, 14, 46);
+    ctx.fillStyle = '#fbbf24'; ctx.fillRect(lx - 8, waterY - 52, 16, 7);
+  } else if (zid === 'roslit') {
+    // Distant volcano glow
+    ctx.fillStyle = 'rgba(251,146,60,0.45)';
+    ctx.beginPath(); ctx.arc(W * 0.56, waterY - 108, 22 + Math.sin(t * 2) * 4, 0, Math.PI * 2); ctx.fill();
+  } else if (zid === 'snowcap') {
+    // Snow caps
+    ctx.fillStyle = 'rgba(241,245,249,0.55)';
+    [[0.16, 82], [0.56, 108], [0.92, 62]].forEach(([fx, h]) => {
+      ctx.beginPath(); ctx.moveTo(W * fx, waterY - h); ctx.lineTo(W * fx - 24, waterY - h + 30); ctx.lineTo(W * fx + 24, waterY - h + 30); ctx.closePath(); ctx.fill();
+    });
+  } else if (zid === 'desolate' || zid === 'depths') {
+    // Glowing stalactite crystals
+    const glow = zid === 'depths' ? '#f87171' : '#a78bfa';
+    ctx.fillStyle = glow;
+    [0.24, 0.48, 0.72, 0.88].forEach((fx, i) => {
+      const a = 0.25 + Math.sin(t * 2 + i) * 0.12;
+      ctx.globalAlpha = a;
+      ctx.beginPath(); ctx.moveTo(W * fx, 0); ctx.lineTo(W * fx - 12, 0); ctx.lineTo(W * fx - 4, 44 + i * 10); ctx.closePath(); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+  } else if (zid === 'forsaken') {
+    // Ruined shipwreck mast silhouette
+    const sx = W * 0.68;
+    ctx.strokeStyle = isNight ? '#0f172a' : '#451a03'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(sx, waterY + 6); ctx.lineTo(sx - 10, waterY - 70); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(sx - 30, waterY - 46); ctx.lineTo(sx + 20, waterY - 36); ctx.stroke();
+  } else if (zid === 'atlantis') {
+    // Marble Greek pillars & dome
+    ctx.fillStyle = 'rgba(103,232,249,0.22)';
+    [0.44, 0.50, 0.62, 0.68].forEach(fx => ctx.fillRect(W * fx, waterY - 68, 12, 68));
+    ctx.beginPath(); ctx.arc(W * 0.56, waterY - 58, 36, Math.PI, 0); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawBossSilhouette(t, waterY) {
+  if (!activeBoss) return;
+  const cx = W * 0.64 + Math.sin(t * 0.75) * (W * 0.16);
+  const cy = waterY + 42 + Math.cos(t * 0.75) * 11;
+
+  ctx.save();
+  ctx.fillStyle = activeBoss.bg;
+  ctx.beginPath(); ctx.ellipse(cx, cy + 6, 58, 15, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#0f172a';
+  if (activeBoss.id === 'meg' || activeBoss.id === 'storm' || activeBoss.id === 'atlantis') {
+    ctx.beginPath(); ctx.moveTo(cx - 22, cy + 4); ctx.lineTo(cx + 2, cy - 30); ctx.lineTo(cx + 20, cy + 4); ctx.closePath(); ctx.fill();
+    if (activeBoss.id !== 'meg') { ctx.strokeStyle = activeBoss.color; ctx.lineWidth = 2; ctx.stroke(); }
+  } else if (activeBoss.id === 'kraken') {
+    ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath(); ctx.moveTo(cx + i * 16, cy + 6);
+      ctx.quadraticCurveTo(cx + i * 20 + Math.sin(t * 3 + i) * 10, cy - 18, cx + i * 14, cy - 26 - Math.abs(Math.cos(t * 2 + i)) * 10);
+      ctx.stroke();
+    }
+  } else if (activeBoss.id === 'serpent') {
+    ctx.strokeStyle = '#34d399'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath(); ctx.arc(cx - 26 + i * 26, cy + 6, 14, Math.PI, 0); ctx.stroke();
+    }
+  } else {
+    ctx.beginPath(); ctx.ellipse(cx, cy + 2, 42, 16, 0, Math.PI, 0); ctx.fill();
+    ctx.strokeStyle = 'rgba(224,242,254,0.65)'; ctx.lineWidth = 3;
+    const sp = 14 + Math.sin(t * 4) * 8;
+    ctx.beginPath(); ctx.moveTo(cx - 12, cy - 10); ctx.lineTo(cx - 20, cy - 10 - sp);
+    ctx.moveTo(cx - 12, cy - 10); ctx.lineTo(cx - 4, cy - 10 - sp); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawBoat(orig, t) {
+  const boat = getBoat();
+  if (boat.id === 'dock') return;
+  const bob = Math.sin(t * 2.1) * 3;
+  const bx = orig.bx, by = orig.by + bob;
+  ctx.save();
+  if (boat.id === 'dutchman') {
+    ctx.shadowColor = '#2dd4bf'; ctx.shadowBlur = 16;
+  }
+  // Hull
+  ctx.fillStyle = boat.color;
+  ctx.beginPath();
+  ctx.moveTo(bx - 36, by - 8);
+  ctx.lineTo(bx + 56, by - 8);
+  ctx.lineTo(bx + 42, by + 10);
+  ctx.lineTo(bx - 28, by + 10);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  if (boat.id === 'sloop' || boat.id === 'galleon' || boat.id === 'dutchman') {
+    ctx.fillStyle = boat.id === 'dutchman' ? 'rgba(94,234,212,0.38)' : 'rgba(248,250,252,0.82)';
+    ctx.fillRect(bx - 16, by - 66, 4, 58);
+    ctx.beginPath(); ctx.moveTo(bx - 12, by - 64); ctx.lineTo(bx + 18, by - 36); ctx.lineTo(bx - 12, by - 22); ctx.closePath(); ctx.fill();
+  } else if (boat.id === 'jetski') {
+    ctx.fillStyle = '#e0f2fe'; ctx.fillRect(bx + 26, by - 22, 6, 16);
+  }
+  ctx.restore();
+}
+
+function drawScene(t, waterY, orig) {
+  const z = getZone();
+  const isNight = isNightTime();
+  const sky = isNight ? z.skyNight : z.skyDay;
+  const grad = ctx.createLinearGradient(0, 0, 0, waterY);
+  grad.addColorStop(0, sky[0]); grad.addColorStop(1, sky[1]);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, waterY);
+
+  if (isNight || getWeather().id === 'aurora') {
+    stars.forEach(s => {
+      const a = 0.38 + Math.sin(t * 2 + s.p) * 0.34;
+      ctx.fillStyle = `rgba(255,255,255,${a})`;
+      ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.s, 0, Math.PI * 2); ctx.fill();
+    });
+  }
+
+  if (getWeather().id === 'aurora') {
+    const ag = ctx.createLinearGradient(0, 0, W, waterY * 0.72);
+    ag.addColorStop(0, 'rgba(45,212,191,0)');
+    ag.addColorStop(0.45, 'rgba(45,212,191,0.28)');
+    ag.addColorStop(0.75, 'rgba(167,139,250,0.24)');
+    ag.addColorStop(1, 'rgba(45,212,191,0)');
+    ctx.fillStyle = ag;
+    ctx.beginPath();
+    ctx.moveTo(0, waterY * 0.38);
+    for (let x = 0; x <= W; x += 50) ctx.lineTo(x, waterY * 0.22 + Math.sin(x * 0.009 + t * 1.1) * 28);
+    ctx.lineTo(W, waterY * 0.62); ctx.lineTo(0, waterY * 0.62); ctx.closePath(); ctx.fill();
+  }
+
+  // Sun / Moon
+  const orbX = W * 0.78, orbY = waterY * 0.30;
+  ctx.fillStyle = isNight ? '#e2e8f0' : '#fef08a';
+  ctx.shadowColor = isNight ? '#94a3b8' : '#fde047';
+  ctx.shadowBlur = 28;
+  ctx.beginPath(); ctx.arc(orbX, orbY, isNight ? 24 : 30, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+
+  drawZoneScenery(t, waterY, isNight);
+
+  // Water
+  const wGrad = ctx.createLinearGradient(0, waterY, 0, H);
+  wGrad.addColorStop(0, z.waterTop); wGrad.addColorStop(1, z.waterBot);
+  ctx.fillStyle = wGrad;
+  ctx.fillRect(0, waterY, W, H - waterY);
+
+  // Distant ambient jumping fish
+  if (jumperFish) {
+    const p = jumperFish.t / 0.95;
+    const jx = jumperFish.x + (p - 0.5) * 66 * jumperFish.dir;
+    const jy = waterY + 6 - Math.sin(p * Math.PI) * 34;
+    ctx.save(); ctx.translate(jx, jy); ctx.fillStyle = 'rgba(224,242,254,0.65)';
+    ctx.beginPath(); ctx.ellipse(0, 0, 8, 3.5, Math.cos(p * Math.PI) * -0.5 * jumperFish.dir, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  drawBossSilhouette(t, waterY);
+
+  // Surface waves
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 6; i++) {
+    const wy = waterY + 12 + i * 32;
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 28) {
+      const y = wy + Math.sin(x * 0.015 + t * 1.6 + i) * 4;
+      if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  // Fog overlay
+  if (getWeather().id === 'fog') {
+    const fg = ctx.createLinearGradient(0, waterY - 80, 0, waterY + 60);
+    fg.addColorStop(0, 'rgba(226,232,240,0)');
+    fg.addColorStop(0.5, 'rgba(226,232,240,0.28)');
+    fg.addColorStop(1, 'rgba(226,232,240,0)');
+    ctx.fillStyle = fg;
+    ctx.fillRect(0, waterY - 80, W, 140);
+  }
+
+  ripples.forEach(rp => {
+    ctx.strokeStyle = `rgba(255,255,255,${Math.max(0, rp.a * 0.7)})`;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(rp.x, rp.y, rp.r * 1.8, rp.r * 0.65, 0, 0, Math.PI * 2); ctx.stroke();
+  });
+
+  // Dock
+  ctx.fillStyle = '#3b2514';
+  ctx.fillRect(orig.dockW - 36, orig.dockY, 16, 86);
+  ctx.fillRect(Math.max(12, orig.dockW - 140), orig.dockY, 16, 86);
+  ctx.fillStyle = z.dockColor;
+  ctx.fillRect(0, orig.dockY, orig.dockW, 18);
+
+  // Dock lantern
+  const lx = orig.dockW - 28, ly = orig.dockY - 58;
+  ctx.fillStyle = '#475569'; ctx.fillRect(lx - 2, ly, 4, 58);
+  ctx.fillStyle = '#fef08a';
+  ctx.shadowColor = '#fbbf24'; ctx.shadowBlur = 22;
+  ctx.beginPath(); ctx.arc(lx, ly, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Boat if equipped
+  drawBoat(orig, t);
+
+  // Angler (standing on boat or dock)
+  const bob = orig.onBoat ? Math.sin(t * 2.1) * 3 : 0;
+  const ax = orig.ax, ay = orig.ay + bob;
+  ctx.fillStyle = '#1e293b'; ctx.fillRect(ax - 8, ay - 28, 16, 28);
+  ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.arc(ax, ay - 38, 10, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#38bdf8'; ctx.fillRect(ax - 11, ay - 46, 22, 6);
+
+  // Fishing Rod (uses equipped rod color & bends during charge/reeling!)
+  const rod = getRod();
+  const ench = getRodEnchant(rod.id);
+  const bend = phase === 'reeling' ? Math.sin(t * 26) * 7 + 16 : phase === 'charging' ? -castPower * 22 : 0;
+  const tipX = orig.tipX;
+  const tipY = orig.tipY + bob + bend;
+  ctx.strokeStyle = rod.color; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+  if (ench) { ctx.shadowColor = ench.color; ctx.shadowBlur = 10; }
+  ctx.beginPath();
+  ctx.moveTo(ax + 6, ay - 20);
+  ctx.quadraticCurveTo(ax + 34, ay - 54 - bend * 0.25, tipX, tipY);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Fishing Line & Bobber
+  if (phase === 'casting' || phase === 'waiting' || phase === 'bite' || phase === 'reeling') {
+    ctx.strokeStyle = 'rgba(255,255,255,0.68)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(tipX, tipY); ctx.lineTo(bobber.x, bobber.y); ctx.stroke();
+    ctx.fillStyle = biteKind === 'relic' && phase === 'bite' ? '#2dd4bf' : biteKind === 'exalted' && phase === 'bite' ? '#e879f9' : '#ef4444';
+    ctx.beginPath(); ctx.arc(bobber.x, bobber.y, 6, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(bobber.x, bobber.y, 6, 0, Math.PI); ctx.fill();
+    if (phase === 'bite') {
+      const col = biteKind === 'relic' ? '#2dd4bf' : biteKind === 'exalted' ? '#f0abfc' : biteKind === 'chest' ? '#fbbf24' : '#fef08a';
+      ctx.fillStyle = col; ctx.font = 'bold 30px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(biteKind === 'chest' ? '★' : '!', bobber.x, bobber.y - 18 + Math.sin(t * 20) * 3);
+    }
+  }
+
+  // Charge Arc
+  if (phase === 'charging') {
+    const px = ax + 18, py = ay - 92;
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(px, py, 36, Math.PI * 0.85, Math.PI * 1.95); ctx.stroke();
+    const ang = Math.PI * 0.85 + (Math.PI * 1.1) * castPower;
+    ctx.strokeStyle = castPower > 0.75 ? '#4ade80' : castPower > 0.4 ? '#fbbf24' : '#38bdf8';
+    ctx.beginPath(); ctx.arc(px, py, 36, Math.PI * 0.85, ang); ctx.stroke();
+  }
+
+  // Zone Ambient Particles (Snow / Embers / Bubbles)
+  if (state.currentZone === 'snowcap') {
+    ctx.fillStyle = 'rgba(241,245,249,0.75)';
+    ambientParticles.forEach(p => {
+      ctx.beginPath(); ctx.arc(p.x * W + Math.sin(t + p.p) * 14, p.y * H, p.r, 0, Math.PI * 2); ctx.fill();
+    });
+  } else if (state.currentZone === 'depths' || state.currentZone === 'desolate') {
+    ctx.fillStyle = state.currentZone === 'depths' ? 'rgba(248,113,113,0.5)' : 'rgba(167,139,250,0.45)';
+    ambientParticles.forEach(p => {
+      ctx.beginPath(); ctx.arc(p.x * W, p.y * H, p.r * 0.9, 0, Math.PI * 2); ctx.fill();
+    });
+  } else if (state.currentZone === 'atlantis') {
+    ctx.strokeStyle = 'rgba(103,232,249,0.4)'; ctx.lineWidth = 1.2;
+    ambientParticles.forEach(p => {
+      ctx.beginPath(); ctx.arc(p.x * W, waterY + p.y * (H - waterY), p.r + 1.5, 0, Math.PI * 2); ctx.stroke();
+    });
+  }
+
+  // Rain
+  if (getWeather().id === 'rain') {
+    ctx.strokeStyle = 'rgba(186,230,253,0.45)'; ctx.lineWidth = 1.4;
+    rainDrops.forEach(d => {
+      const rx = d.x * W, ry = d.y * H;
+      ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 4, ry + d.l); ctx.stroke();
+    });
+  }
+}
+
+updateHUD();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
